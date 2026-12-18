@@ -63,9 +63,12 @@ func _ready() -> void:
 			PlayerData.master_deck.append(PlayerData.duplicate_card_for_deck(picks[0]))
 	PlayerData.change_max_hp(20)
 	PlayerData.current_hp = PlayerData.max_hp
-	await _run_loop()
-	await _boss_fight()
-	await _worlds()
+	if "reel" in OS.get_cmdline_user_args():
+		await _combat_reel()
+	else:
+		await _run_loop()
+		await _boss_fight()
+		await _worlds()
 	mark("end")
 	get_tree().quit()
 
@@ -418,3 +421,89 @@ func _worlds() -> void:
 		gm.start_battle(load(w[2]))
 		mark("world_" + w[0])
 		await _fight(1)
+
+
+# --- combat reel: close-quarters staged fights, still played with the mouse ----
+
+func _stage_close(bs, zoom: float) -> void:
+	var p: Unit = bs._player_unit_node
+	var g = bs.battle_grid_instance
+	var cells: Array = g.get_all_active_cells()
+	var mn := Vector2i(999, 999); var mx := Vector2i(-999, -999)
+	for c in cells:
+		mn.x = mini(mn.x, c.x); mn.y = mini(mn.y, c.y); mx.x = maxi(mx.x, c.x); mx.y = maxi(mx.y, c.y)
+	var centre := Vector2i((mn.x + mx.x) / 2 - 1, (mn.y + mx.y) / 2)
+	var hero_cell: Vector2i = p.grid_position; var hd := 999
+	for c in cells:
+		var d: int = g.get_distance(c, centre)
+		if d < hd and (g.get_object_on_cell(c) == null or g.get_object_on_cell(c) == p) and not is_instance_valid(g.get_terrain_on_cell(c)):
+			hd = d; hero_cell = c
+	g.remove_object_by_instance(p)
+	g.place_object_on_cell(p, hero_cell, false)
+	var slots := [Vector2i(1, 0), Vector2i(2, 1), Vector2i(2, -1), Vector2i(3, 0), Vector2i(1, 2), Vector2i(1, -2)]
+	var si := 0
+	for e in bs._enemy_units:
+		if not is_instance_valid(e): continue
+		while si < slots.size():
+			var c: Vector2i = p.grid_position + slots[si]; si += 1
+			if g.is_cell_active(c) and g.get_object_on_cell(c) == null and not is_instance_valid(g.get_terrain_on_cell(c)):
+				g.remove_object_by_instance(e)
+				g.place_object_on_cell(e, c, false)
+				break
+	var atmo = bs.get_node_or_null("BattleAtmosphere")
+	if atmo:
+		var off: Vector3 = (p.global_position + Vector3(2.5, 0, 0)) - atmo._center
+		bs._cam_target_pos += Vector3(off.x, 0, off.z)
+	bs._cam_target_zoom = zoom
+	for e in bs._enemy_units:
+		if is_instance_valid(e) and e.has_method("show_intent"):
+			e.show_intent(e.unit_data.attack_damage)
+
+func _reel_fight(enc: String, loop: int, tag: String) -> void:
+	gm.go_to_main_menu()
+	await wait(0.3)
+	PlayerData.loop_level = loop
+	PlayerData.current_hp = PlayerData.max_hp
+	gm.start_battle(load(enc))
+	await wait(1.0)
+	var bs = _bs()
+	if is_instance_valid(bs.win_button): bs.win_button.visible = false
+	var pts: Array = bs.battle_grid_instance.get_player_spawn_points(3)
+	bs.confirm_player_spawn(pts[0])
+	var t := 0.0
+	while not _player_ready(bs) and t < 15.0:
+		await wait(0.1); t += 0.1
+	_stage_close(bs, 12.5)
+	await wait(1.2)
+	mark("reel_" + tag)
+	for turn in 2:
+		t = 0.0
+		Engine.time_scale = 1.4
+		while not _player_ready(bs) and t < 20.0:
+			await wait(0.1); t += 0.1
+			if scene() == null or scene().scene_file_path != gm.battle_scene: return
+		Engine.time_scale = 1.0
+		if turn == 1:
+			## finishing blow on camera: soften the nearest enemy so the next hit kills
+			var e := _nearest_enemy(bs)
+			if e: e.current_health = mini(e.current_health, 5)
+		mark("reel_turn")
+		await _player_turn(bs)
+		if scene() == null or scene().scene_file_path != gm.battle_scene: return
+		if turn == 0 and bs._current_battle_state == bs.BattleState.PLAYER_TURN:
+			mark("reel_end_turn")
+			await click_ctrl(bs.end_turn_button, 0.5)
+			await wait(0.4)
+			if bs._current_battle_state == bs.BattleState.PLAYER_TURN:
+				bs._on_end_turn_button_pressed()
+	await wait(1.6)
+	mark("reel_done")
+
+func _combat_reel() -> void:
+	gm.start_new_run(777)
+	await wait(0.8)
+	var fights := [["res://data/encounters/orc_banner.tres", 0, "ruins"], ["res://data/encounters/boss_battle.tres", 0, "boss"],
+		["res://data/encounters/Skeleton_army.tres", 1, "frost"], ["res://data/encounters/raging_brothers.tres", 2, "inferno"],
+		["res://data/encounters/plague_doctor.tres", 3, "plague"], ["res://data/encounters/ghost_duet.tres", 4, "void"]]
+	for f in fights:
+		await _reel_fight(f[0], f[1], f[2])
