@@ -2582,5 +2582,58 @@ func play_death_fx() -> void:
 	var c := _sprite_center_world()
 	_spawn_burst(c, Color(0.95, 0.9, 1.0), 26, 4.0, 1.0)
 	_spawn_burst(global_position + Vector3(0, 0.1, 0), Color(0.6, 0.5, 0.42), 20, 2.6, 0.15)
+
+
+## Death: white flash + stagger, then collapse (squash + sink + darken) while a soul
+## wisp rises and dust bursts. The fallen body is left by BattleGrid.add_corpse.
+func play_death_anim(duration: float) -> void:
+	play_death_fx()
+	if not _sprite_node:
+		return
+	var base_scale: Vector3 = _sprite_node.scale
 	var tw := create_tween()
-	tw.tween_property(self, "_hop", 0.5, 0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_sprite_node, "modulate", Color(3.0, 3.0, 3.0, 1.0), 0.06)
+	tw.tween_property(_sprite_node, "modulate", Color(1.0, 0.55, 0.5, 1.0), 0.12)
+	tw.parallel().tween_property(self, "_anim_offset", _anim_offset + Vector3(0.12, 0, 0), 0.06)
+	tw.tween_property(self, "_anim_offset", Vector3(-0.1, 0, 0), 0.06)
+	tw.tween_property(self, "_anim_offset", Vector3.ZERO, 0.06)
+	var col_t := maxf(0.25, duration - 0.3)
+	tw.tween_property(_sprite_node, "scale", Vector3(base_scale.x * 1.25, base_scale.y * 0.08, base_scale.z), col_t).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(_sprite_node, "modulate", Color(0.2, 0.17, 0.2, 1.0), col_t)
+	tw.parallel().tween_property(self, "_hop", -0.15, col_t)
+	_spawn_soul_wisp()
+	await tw.finished
+	_spawn_burst(global_position + Vector3(0, 0.1, 0), Color(0.55, 0.48, 0.42), 14, 2.0, 0.1)
+
+func _spawn_soul_wisp() -> void:
+	var root := get_tree().get_first_node_in_group("battle_scene")
+	if root == null:
+		return
+	var p := CPUParticles3D.new()
+	p.amount = 22
+	p.lifetime = 1.1
+	p.one_shot = true
+	p.explosiveness = 0.3
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 0.35
+	p.direction = Vector3.UP
+	p.spread = 15.0
+	p.gravity = Vector3(0, 2.5, 0)
+	p.initial_velocity_min = 0.6
+	p.initial_velocity_max = 1.4
+	p.scale_amount_min = 0.8
+	p.scale_amount_max = 1.5
+	var g := Gradient.new()
+	g.set_color(0, Color(0.85, 0.9, 1.0, 0.0))
+	g.set_color(1, Color(0.6, 0.7, 1.0, 0.0))
+	g.add_point(0.2, Color(0.85, 0.92, 1.0, 0.85))
+	p.color_ramp = g
+	var q := QuadMesh.new()
+	q.size = Vector2(0.3, 0.3)
+	q.material = _fx_material()
+	p.mesh = q
+	p.emitting = false
+	root.add_child(p)
+	p.global_position = _sprite_center_world()
+	p.restart()
+	get_tree().create_timer(2.0).timeout.connect(func(): if is_instance_valid(p): p.queue_free())

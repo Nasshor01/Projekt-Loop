@@ -1624,7 +1624,15 @@ func _on_unit_died(unit_node: Unit):
 		if unit_node.has_meta("no_corpse") and bool(unit_node.get_meta("no_corpse")):
 			skip_corpse = true
 		if not skip_corpse and battle_grid_instance.has_method("add_corpse"):
-			battle_grid_instance.add_corpse(unit_node.grid_position)
+			var corpse_cell: Vector2i = unit_node.grid_position
+			var spr: Sprite3D = unit_node.get_node_or_null("Sprite3D")
+			var tex: Texture2D = spr.texture if spr else null
+			var sc: float = spr.scale.x if spr else 1.0
+			var px: float = spr.pixel_size if spr else 0.02
+			## body drops when the death animation finishes
+			get_tree().create_timer(0.75).timeout.connect(func():
+				if is_instance_valid(battle_grid_instance):
+					battle_grid_instance.add_corpse(corpse_cell, tex, sc, px))
 	if unit_node.has_meta("armor_core") and battle_grid_instance.has_method("set_core_pulse"):
 		battle_grid_instance.set_core_pulse(unit_node.grid_position, false)
 	# After grid removal, so the corpse no longer blocks line of sight / occupies its cell.
@@ -1645,12 +1653,12 @@ func _on_unit_died(unit_node: Unit):
 	# Animace zmizení pro 3D (Scale místo Modulate)
 	# Nepřátelé pomaleji — ať je vidět smrt z pasti / poslední hit
 	var death_dur := 0.95 if unit_node.unit_data and unit_node.unit_data.faction == UnitData.Faction.ENEMY else 0.5
-	if unit_node.has_method("play_death_fx"):
-		unit_node.play_death_fx()
-	var tween = create_tween()
-	tween.tween_property(unit_node, "scale", Vector3.ZERO, death_dur).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
-	
-	await tween.finished
+	if unit_node.has_method("play_death_anim"):
+		await unit_node.play_death_anim(death_dur)
+	else:
+		var tween = create_tween()
+		tween.tween_property(unit_node, "scale", Vector3.ZERO, death_dur).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+		await tween.finished
 	if is_instance_valid(unit_node):
 		unit_node.queue_free()
 

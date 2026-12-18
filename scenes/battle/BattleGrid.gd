@@ -912,20 +912,72 @@ func is_ethereal_landable(cell: Vector2i, mover: Node) -> bool:
 	var occ := get_object_on_cell(cell)
 	return not is_instance_valid(occ) or occ == mover
 
-func add_corpse(cell: Vector2i) -> void:
+func add_corpse(cell: Vector2i, body_tex: Texture2D = null, body_scale: float = 1.0, body_pixel_size: float = 0.02) -> void:
+	## Fallen body lying on the tile (dark silhouette of the dead unit) over a stain.
+	## Necromancers raise skeletons from these cells (see corpse_cells / take_corpse).
 	if not is_cell_active(cell) or _corpse_marks.has(cell):
 		return
-	var mark := Label3D.new()
-	mark.text = "✕"
-	mark.font_size = 128
-	mark.pixel_size = 0.012
-	mark.modulate = Color(0.62, 0.62, 0.66, 0.95)
-	mark.outline_size = 18
-	mark.outline_modulate = Color(0.08, 0.08, 0.1, 0.9)
-	mark.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	mark.position = Vector3(cell.x * cell_size_3d, 0.45, cell.y * cell_size_3d)
-	_fx_root().add_child(mark)
-	_corpse_marks[cell] = mark
+	var root := Node3D.new()
+	root.position = Vector3(cell.x * cell_size_3d, 0.0, cell.y * cell_size_3d)
+	var stain := MeshInstance3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(1.7, 1.25)
+	var sm := StandardMaterial3D.new()
+	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sm.albedo_texture = _corpse_stain_texture()
+	q.material = sm
+	stain.mesh = q
+	stain.rotation_degrees = Vector3(-90, randf_range(0, 360), 0)
+	stain.position.y = 0.02
+	stain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(stain)
+	if body_tex:
+		var body := Sprite3D.new()
+		body.texture = body_tex
+		body.pixel_size = body_pixel_size
+		body.scale = Vector3.ONE * body_scale * 0.85
+		body.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+		body.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		body.shaded = false
+		body.modulate = Color(0.26, 0.22, 0.24)
+		body.rotation_degrees = Vector3(-90, randf_range(-25, 25) + (90.0 if randf() < 0.5 else -90.0), 0)
+		body.position.y = 0.04
+		body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(body)
+		## settle in: start upright-ish and fall flat
+		body.rotation_degrees.x = -35.0
+		var tw := root.create_tween()
+		tw.tween_property(body, "rotation_degrees:x", -90.0, 0.35).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	else:
+		var mark := Label3D.new()
+		mark.text = "✕"
+		mark.font_size = 128
+		mark.pixel_size = 0.012
+		mark.modulate = Color(0.62, 0.62, 0.66, 0.95)
+		mark.outline_size = 18
+		mark.outline_modulate = Color(0.08, 0.08, 0.1, 0.9)
+		mark.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		mark.position.y = 0.45
+		root.add_child(mark)
+	_fx_root().add_child(root)
+	_corpse_marks[cell] = root
+
+static var _stain_tex: Texture2D = null
+static func _corpse_stain_texture() -> Texture2D:
+	if _stain_tex == null:
+		var img := Image.create(48, 48, false, Image.FORMAT_RGBA8)
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 4242
+		for y in 48:
+			for x in 48:
+				var d := Vector2(x - 24, (y - 24) * 1.15).length() / 24.0
+				var n := rng.randf() * 0.25
+				var a := clampf(1.0 - d - n, 0.0, 1.0)
+				a = 0.0 if a < 0.12 else minf(0.75, a * 1.4)
+				img.set_pixel(x, y, Color(0.22, 0.04, 0.05, a))
+		_stain_tex = ImageTexture.create_from_image(img)
+	return _stain_tex
 
 func has_corpse(cell: Vector2i) -> bool:
 	return _corpse_marks.has(cell)
