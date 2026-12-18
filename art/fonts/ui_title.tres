@@ -5,4 +5,4 @@
 [resource]
 base_font = ExtResource("1")
 variation_opentype = {2003265652: 700}
-spacing_glyph = 1
+spacing_glyph = 0

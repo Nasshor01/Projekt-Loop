@@ -208,9 +208,17 @@ func _generate_shop_inventory():
 		_attach_shop_item(shop_item_ui)
 
 	_offer_shop_artifacts()
+	_show_locked_offer_slots()
 
 	_refresh_all_affordability()
 	_refresh_village_hint()
+
+
+## Empty slots the Village can unlock get a visible "locked" placeholder.
+func _show_locked_offer_slots() -> void:
+	LockedOfferSlot.fill_empty_slots(card_slots, VillageBonuses.get_shop_card_count(), tr("shop.locked_slot"),
+		TranslationHelper.tr_format("shop.locked_slot_hint", {"building": tr("village.building.library.name")}))
+	LockedOfferSlot.fill_empty_slots(artifact_slots, VillageBonuses.get_shop_artifact_count(), "", "")
 
 
 func _offer_shop_artifacts() -> void:

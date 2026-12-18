@@ -604,10 +604,59 @@ static func format_building_bbcode(building_id: String, detailed: bool) -> Strin
 			))
 		parts.append(_bbcode_bullets(_next_bonus_lines(building_id)))
 
+	if detailed and max_lv > 1:
+		parts.append("")
+		parts.append(_roadmap_bbcode(building_id))
 	if not detailed:
 		parts.append("")
 		parts.append("[color=#8a90a0][i]%s[/i][/color]" % _bbcode_escape(_tr("village.ui.click_details")))
 	return "\n".join(parts)
+
+
+## Full upgrade ladder (all levels), so players can see what they are working toward —
+## e.g. that the shop grows from 3 to 6 offers — instead of only the next step.
+static func _roadmap_bbcode(building_id: String) -> String:
+	var level := get_level(building_id)
+	var max_lv := get_max_level(building_id)
+	var base_cost := int(get_def(building_id).get("base_cost", 0))
+	var lines: PackedStringArray = []
+	lines.append("[color=#f0d060][b]%s[/b][/color]" % _bbcode_escape(_tr("village.ui.roadmap")))
+	for lv in range(1, max_lv + 1):
+		var gains := _gain_lines_for_level(building_id, lv)
+		var text := _bbcode_escape(", ".join(gains)) if not gains.is_empty() else "—"
+		var head := TranslationHelper.tr_format("village.ui.roadmap_level", {"level": lv, "cost": base_cost * lv})
+		if lv <= level:
+			lines.append("[color=#7fcf86]✔ %s[/color]  [color=#9fbfa3]%s[/color]" % [_bbcode_escape(head), text])
+		elif lv == level + 1:
+			lines.append("[color=#ffd76a][b]► %s[/b][/color]  [color=#ffffff]%s[/color]" % [_bbcode_escape(head), text])
+		else:
+			lines.append("[color=#8a90a0]○ %s  %s[/color]" % [_bbcode_escape(head), text])
+	return "\n".join(lines)
+
+
+static func _gain_lines_for_level(building_id: String, lv: int) -> PackedStringArray:
+	match building_id:
+		WELL:
+			var gain := int(get_def(WELL).get("heal_per_level", 2))
+			return PackedStringArray([TranslationHelper.tr_format("village.effect.well_heal_current", {"value": gain * lv})])
+		MARKET:
+			var parts: PackedStringArray = []
+			parts.append(TranslationHelper.tr_format("village.effect.market_current", {"value": lv * int(get_def(MARKET).get("gold_per_level", 8))}))
+			if get_shop_artifact_count_at(lv) > get_shop_artifact_count_at(lv - 1):
+				parts.append(TranslationHelper.tr_format("village.effect.market_relics", {"value": get_shop_artifact_count_at(lv)}))
+			return parts
+		LIBRARY:
+			var parts: PackedStringArray = []
+			if get_reward_card_count_at(lv) > get_reward_card_count_at(lv - 1):
+				parts.append(TranslationHelper.tr_format("village.effect.library_choices", {"value": get_reward_card_count_at(lv)}))
+			if get_shop_card_count_at(lv) > get_shop_card_count_at(lv - 1):
+				parts.append(TranslationHelper.tr_format("village.effect.library_shop", {"value": get_shop_card_count_at(lv)}))
+			return parts if not parts.is_empty() else _library_gain_lines(lv)
+		CHAPEL:
+			return _chapel_gain_lines(lv)
+		TAVERN:
+			return _tavern_gain_lines(lv)
+	return PackedStringArray()
 
 
 static func _hero_display_name(hero_id: String) -> String:

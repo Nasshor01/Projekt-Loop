@@ -160,6 +160,8 @@ func setup_ui():
 		call_deferred("_enable_reward_card_hover")
 
 	# 3. Artefakty → ArtifactSlot_i
+	if not card_choices.is_empty():
+		LockedOfferSlot.fill_empty_slots(card_slots, card_choices.size(), tr("shop.locked_slot"), tr("reward.locked_slot_hint"))
 	for slot in artifact_slots:
 		slot.visible = false
 		slot.clear_mounted()

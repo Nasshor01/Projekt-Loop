@@ -1692,3 +1692,8 @@ Všichni zasažení získají Zranitelnost na 2 kola."
 "encounter.orc_banner","Orc Banner","Orčí zástava"
 
 
+"village.ui.roadmap","All upgrade levels","Všechny úrovně vylepšení"
+"village.ui.roadmap_level","Lv {level} ({cost} shards)","Úr. {level} ({cost} střepů)"
+"shop.locked_slot","More offers","Další nabídky"
+"shop.locked_slot_hint","Upgrade the {building} in the Village to unlock","Odemkni vylepšením budovy {building} ve vesnici"
+"reward.locked_slot_hint","Library upgrade: +1 card choice","Vylepšení Knihovny: +1 volba karty"
