@@ -76,10 +76,10 @@ layout_mode = 2
 text = "RandomSeedButton "
 
 [node name="LegendPanel" type="Panel" parent="CanvasLayer"]
-custom_minimum_size = Vector2(220, 320)
+custom_minimum_size = Vector2(250, 320)
 offset_left = 16.0
 offset_top = 380.0
-offset_right = 236.0
+offset_right = 266.0
 offset_bottom = 700.0
 mouse_filter = 2
 
@@ -87,7 +87,7 @@ mouse_filter = 2
 layout_mode = 0
 offset_left = 10.0
 offset_top = 8.0
-offset_right = 210.0
+offset_right = 240.0
 offset_bottom = 312.0
 mouse_filter = 2
 theme_override_constants/separation = 5

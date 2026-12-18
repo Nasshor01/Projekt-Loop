@@ -1,7 +1,7 @@
 extends ArtifactBehavior
 
 const CHILL_VALUE := 1
-const CHILL_THRESHOLD := 3
+const CHILL_THRESHOLD := 2
 const BONUS_MULT := 1.5
 
 

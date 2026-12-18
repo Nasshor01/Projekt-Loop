@@ -19,9 +19,9 @@ extends Node
 @export_group("Room Type Weights", "weight_")
 @export_subgroup("Standard Rooms")
 @export var weight_monster: float = 46.0
-@export var weight_event: float = 10.0
+@export var weight_event: float = 16.0
 @export_subgroup("Special Rooms")
-@export var weight_elite: float = 20.0
+@export var weight_elite: float = 14.0
 @export var weight_rest: float = 12.0
 @export var weight_shop: float = 5.0
 
@@ -29,7 +29,7 @@ extends Node
 @export var rule_treasure_floor: int = 8
 @export var rule_pre_boss_rest_floor: int = 14
 @export var rule_min_elite_floor: int = 5
-@export var rule_min_rest_floor: int = 5
+@export var rule_min_rest_floor: int = 3
 @export var rule_rest_blacklist_floor: int = 13 # Patro, kde odpočinek být nesmí
 
 @export_group("Advanced Generation", "adv_")

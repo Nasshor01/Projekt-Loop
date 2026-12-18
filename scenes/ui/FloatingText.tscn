@@ -1,7 +1,7 @@
 [gd_scene load_steps=3 format=3 uid="uid://bgb51y0tg7yo5"]
 
 [ext_resource type="Script" uid="uid://d1cjtjsb7ouoc" path="res://scenes/ui/FloatingText.gd" id="1_8t2y6"]
-[ext_resource type="FontFile" uid="uid://bhj8pjkqc1umb" path="res://art/fonts/Ithaca-LVB75.ttf" id="2_0wmo3"]
+[ext_resource type="FontVariation" path="res://art/fonts/ui_strong.tres" id="2_0wmo3"]
 
 [node name="FloatingText" type="Control"]
 layout_mode = 3

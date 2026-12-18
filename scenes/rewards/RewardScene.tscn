@@ -131,48 +131,48 @@ mouse_filter = 2
 [node name="CardSlot_0" parent="Slots" instance=ExtResource("4_slot")]
 unique_name_in_owner = true
 layout_mode = 0
-offset_left = 360.0
-offset_top = 348.0
-offset_right = 600.0
-offset_bottom = 648.0
+offset_left = 236.0
+offset_top = 300.0
+offset_right = 556.0
+offset_bottom = 700.0
 preview_label = "Card 0"
-slot_size = Vector2(240, 300)
+slot_size = Vector2(320, 400)
 
 [node name="CardSlot_1" parent="Slots" instance=ExtResource("4_slot")]
 unique_name_in_owner = true
 layout_mode = 0
-offset_left = 680.0
-offset_top = 348.0
-offset_right = 920.0
-offset_bottom = 648.0
+offset_left = 612.0
+offset_top = 300.0
+offset_right = 932.0
+offset_bottom = 700.0
 preview_label = "Card 1"
-slot_size = Vector2(240, 300)
+slot_size = Vector2(320, 400)
 
 [node name="CardSlot_2" parent="Slots" instance=ExtResource("4_slot")]
 unique_name_in_owner = true
 layout_mode = 0
-offset_left = 1000.0
-offset_top = 348.0
-offset_right = 1240.0
-offset_bottom = 648.0
+offset_left = 988.0
+offset_top = 300.0
+offset_right = 1308.0
+offset_bottom = 700.0
 preview_label = "Card 2"
-slot_size = Vector2(240, 300)
+slot_size = Vector2(320, 400)
 
 [node name="CardSlot_3" parent="Slots" instance=ExtResource("4_slot")]
 unique_name_in_owner = true
 layout_mode = 0
-offset_left = 1320.0
-offset_top = 348.0
-offset_right = 1560.0
-offset_bottom = 648.0
+offset_left = 1364.0
+offset_top = 300.0
+offset_right = 1684.0
+offset_bottom = 700.0
 preview_label = "Card 3"
-slot_size = Vector2(240, 300)
+slot_size = Vector2(320, 400)
 
 [node name="ArtifactSlot_0" parent="Slots" instance=ExtResource("4_slot")]
 unique_name_in_owner = true
 layout_mode = 0
 offset_left = 513.0
-offset_top = 768.0
+offset_top = 770.0
 offset_right = 633.0
 offset_bottom = 888.0
 slot_kind = 1
@@ -183,7 +183,7 @@ slot_size = Vector2(120, 120)
 unique_name_in_owner = true
 layout_mode = 0
 offset_left = 897.0
-offset_top = 768.0
+offset_top = 770.0
 offset_right = 1017.0
 offset_bottom = 888.0
 slot_kind = 1
@@ -194,7 +194,7 @@ slot_size = Vector2(120, 120)
 unique_name_in_owner = true
 layout_mode = 0
 offset_left = 1285.0
-offset_top = 768.0
+offset_top = 770.0
 offset_right = 1405.0
 offset_bottom = 888.0
 slot_kind = 1

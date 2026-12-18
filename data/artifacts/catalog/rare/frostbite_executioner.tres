@@ -8,7 +8,7 @@
 script = ExtResource("1_data")
 artifact_id = "frostbite_executioner"
 artifact_name = "Frostbite Executioner"
-description = "Attacks apply 1 Chill. At 3+ Chill: +50% damage and 1 Weak."
+description = "Attacks apply 1 Chill. At 2+ Chill: +50% damage and 1 Weak."
 texture = ExtResource("2_tex")
 behavior_script = ExtResource("3_beh")
 in_live_pool = true

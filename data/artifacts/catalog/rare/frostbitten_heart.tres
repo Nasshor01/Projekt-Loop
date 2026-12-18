@@ -8,7 +8,7 @@
 script = ExtResource("1_data")
 artifact_id = "frostbitten_heart"
 artifact_name = "Frostbitten Heart"
-description = "Attacks apply 1 Chill. At 3+ Chill: +4 damage and heal 2."
+description = "Attacks apply 1 Chill. At 2+ Chill: +4 damage and heal 2."
 texture = ExtResource("2_tex")
 behavior_script = ExtResource("3_beh")
 in_live_pool = true

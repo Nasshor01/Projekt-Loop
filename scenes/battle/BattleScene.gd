@@ -100,7 +100,7 @@ var _arrow_card_id: int = 0
 var _arrow_valid_cells: Array = []
 var _arrow_is_attack: bool = true
 var _arrow_uses_arrow: bool = false
-const TURN_BANNER_FONT := preload("res://art/fonts/Ithaca-LVB75.ttf")
+const TURN_BANNER_FONT := preload("res://art/fonts/ui_title.tres")
 ## Just below the InitiativeBar (offset_top 80 .. offset_bottom 172).
 const TURN_BANNER_TOP := 196.0
 const TURN_BANNER_HOLD := 0.75
@@ -227,6 +227,13 @@ func _ready():
 		_cam_target_rot_y = camera_3d.rotation.y
 		_cam_target_zoom = camera_3d.size
 		_cam_target_rot_x = camera_3d.rotation.x
+	
+	# 2.5D diorama look (environment, lights, ruins, dust, perspective camera).
+	var atmosphere := BattleAtmosphere.new()
+	atmosphere.name = "BattleAtmosphere"
+	add_child(atmosphere)
+	atmosphere.setup(battle_grid_instance, camera_3d)
+	_apply_hud_layout()
 	
 	start_player_spawn_selection()
 	call_deferred("_reserve_artifacts_below_initiative")
@@ -360,6 +367,10 @@ func _update_screen_shake(delta: float) -> void:
 
 func _unhandled_input(event: InputEvent):
 	if _is_action_processing: return
+	if _artifact_interact_waiting and (event.is_action_pressed("ui_cancel") or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT)):
+		_cancel_active_artifact_selection()
+		get_viewport().set_input_as_handled()
+		return
 	
 	# --- 1. OVLÁDÁNÍ KAMERY MYŠÍ (NOVÉ) ---
 	# Pokud hýbeš myší a držíš PROSTŘEDNÍ tlačítko (kolečko)
@@ -1247,25 +1258,119 @@ func _wire_artifact_interact_ui() -> void:
 
 
 func _run_sts2_artifact_interactions() -> void:
+	## Optional artifact actions are offered as non-blocking buttons beside the hand
+	## (no dimmed modal, the turn is never paused). Unused offers expire at end of turn.
 	if not has_node("/root/ArtifactManager"):
 		return
-	# Drain any leftover modal prompts (legacy) without showing them as boxes.
 	while ArtifactManager.has_pending_prompts():
 		ArtifactManager.pop_pending_prompt()
+	for pair in [["alchemist", "pending_alchemist_discard"], ["chalice", "pending_chalice"], ["eye", "pending_eye_deny"]]:
+		if bool(ArtifactManager.get_run_flag(pair[1], false)):
+			ArtifactManager.set_run_flag(pair[1], false)
+			_active_artifact_ready[pair[0]] = true
+	## Eye pick mode must only be on while the player is actually choosing.
+	if _artifact_interact_mode != "eye":
+		ArtifactManager.set_run_flag("artifact_pick_enemy_deny", false)
+	_refresh_active_artifact_bar()
 
-	if bool(ArtifactManager.get_run_flag("pending_alchemist_discard", false)):
-		ArtifactManager.set_run_flag("pending_alchemist_discard", false)
-		await _begin_artifact_interact("alchemist")
-		_sync_hand_ui_after_artifacts()
 
-	if bool(ArtifactManager.get_run_flag("pending_chalice", false)):
-		ArtifactManager.set_run_flag("pending_chalice", false)
-		await _begin_artifact_interact("chalice")
-		_sync_hand_ui_after_artifacts()
+const _ACTIVE_PROMPT_IDS := {"alchemist": "alchemist_discard", "chalice": "crimson_chalice", "eye": "all_seeing_deny"}
+var _active_artifact_ready: Dictionary = {}
+var _active_artifact_bar: ActiveArtifactBar = null
+var _active_artifact_hint: Label = null
 
-	if bool(ArtifactManager.get_run_flag("pending_eye_deny", false)):
-		ArtifactManager.set_run_flag("pending_eye_deny", false)
-		await _begin_artifact_interact("eye")
+func _ensure_active_artifact_ui() -> void:
+	var canvas := get_node_or_null("CanvasLayer")
+	if canvas == null:
+		return
+	if not is_instance_valid(_active_artifact_bar):
+		_active_artifact_bar = ActiveArtifactBar.new()
+		_active_artifact_bar.name = "ActiveArtifactBar"
+		canvas.add_child(_active_artifact_bar)
+		_active_artifact_bar.position = Vector2(1920 - 330, 1080 - 640)
+		_active_artifact_bar.activated.connect(_on_active_artifact_activated)
+	if not is_instance_valid(_active_artifact_hint):
+		_active_artifact_hint = Label.new()
+		_active_artifact_hint.name = "ActiveArtifactHint"
+		_active_artifact_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_active_artifact_hint.add_theme_font_size_override("font_size", 26)
+		_active_artifact_hint.add_theme_color_override("font_color", Color(0.75, 0.92, 1.0))
+		_active_artifact_hint.add_theme_constant_override("outline_size", 6)
+		_active_artifact_hint.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.03, 0.04, 0.08, 0.82)
+		sb.border_color = Color(0.55, 0.85, 1.0, 0.7)
+		sb.set_border_width_all(2)
+		sb.set_corner_radius_all(6)
+		sb.content_margin_left = 18; sb.content_margin_right = 18
+		sb.content_margin_top = 6; sb.content_margin_bottom = 6
+		_active_artifact_hint.add_theme_stylebox_override("normal", sb)
+		_active_artifact_hint.size = Vector2(1000, 48)
+		_active_artifact_hint.position = Vector2(460, 690)
+		_active_artifact_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_active_artifact_hint.visible = false
+		canvas.add_child(_active_artifact_hint)
+
+func _refresh_active_artifact_bar() -> void:
+	_ensure_active_artifact_ui()
+	if is_instance_valid(_active_artifact_bar):
+		var sel := _artifact_interact_mode if _artifact_interact_waiting else ""
+		_active_artifact_bar.set_ready_modes(_active_artifact_ready.keys(), sel)
+
+func _on_active_artifact_activated(mode: String) -> void:
+	if _current_battle_state != BattleState.PLAYER_TURN or _is_action_processing:
+		return
+	if not _active_artifact_ready.has(mode):
+		return
+	if _artifact_interact_waiting:
+		var same := _artifact_interact_mode == mode
+		_cancel_active_artifact_selection()
+		if same:
+			return
+	match mode:
+		"chalice":
+			ArtifactManager.apply_prompt_result({"prompt_id": "crimson_chalice", "accepted": true})
+			_active_artifact_ready.erase("chalice")
+			_sync_hand_ui_after_artifacts()
+			_refresh_active_artifact_bar()
+		"alchemist", "eye":
+			_reset_player_selection()
+			_artifact_interact_mode = mode
+			_artifact_interact_waiting = true
+			if mode == "alchemist":
+				_set_hand_drag_enabled(false)
+			else:
+				ArtifactManager.set_run_flag("artifact_pick_enemy_deny", true)
+			_ensure_active_artifact_ui()
+			_active_artifact_hint.text = "%s  %s" % [
+				tr("ui.artifact.alchemist.hint") if mode == "alchemist" else tr("ui.artifact.eye.deny_hint"),
+				tr("ui.artifact.active.cancel_hint")]
+			_active_artifact_hint.visible = true
+			_refresh_active_artifact_bar()
+
+func _cancel_active_artifact_selection() -> void:
+	if not _artifact_interact_waiting:
+		return
+	_artifact_interact_waiting = false
+	_artifact_interact_mode = ""
+	_set_hand_drag_enabled(true)
+	if has_node("/root/ArtifactManager"):
+		ArtifactManager.set_run_flag("artifact_pick_enemy_deny", false)
+	if is_instance_valid(_active_artifact_hint):
+		_active_artifact_hint.visible = false
+	_refresh_active_artifact_bar()
+
+## Unused per-turn offers expire at end of turn (same as pressing Skip before).
+## All-Seeing Eye is once per combat, so it stays available until used.
+func _expire_active_artifacts() -> void:
+	_cancel_active_artifact_selection()
+	for mode in _active_artifact_ready.keys():
+		if mode == "eye":
+			continue
+		if has_node("/root/ArtifactManager"):
+			ArtifactManager.apply_prompt_result({"prompt_id": _ACTIVE_PROMPT_IDS[mode], "accepted": false})
+		_active_artifact_ready.erase(mode)
+	_refresh_active_artifact_bar()
 
 
 func _begin_artifact_interact(mode: String) -> void:
@@ -1345,6 +1450,9 @@ func _begin_artifact_interact(mode: String) -> void:
 
 
 func _finish_artifact_interact() -> void:
+	_active_artifact_ready.erase(_artifact_interact_mode)
+	if is_instance_valid(_active_artifact_hint):
+		_active_artifact_hint.visible = false
 	_artifact_interact_waiting = false
 	_artifact_interact_mode = ""
 	if is_instance_valid(_artifact_interact_root):
@@ -1361,6 +1469,7 @@ func _finish_artifact_interact() -> void:
 	end_turn_button.disabled = false
 	if is_instance_valid(win_button) and OS.is_debug_build():
 		win_button.visible = true
+	_refresh_active_artifact_bar()
 
 
 func _on_artifact_skip_pressed() -> void:
@@ -1515,7 +1624,15 @@ func _on_unit_died(unit_node: Unit):
 		if unit_node.has_meta("no_corpse") and bool(unit_node.get_meta("no_corpse")):
 			skip_corpse = true
 		if not skip_corpse and battle_grid_instance.has_method("add_corpse"):
-			battle_grid_instance.add_corpse(unit_node.grid_position)
+			var corpse_cell: Vector2i = unit_node.grid_position
+			var spr: Sprite3D = unit_node.get_node_or_null("Sprite3D")
+			var tex: Texture2D = spr.texture if spr else null
+			var sc: float = spr.scale.x if spr else 1.0
+			var px: float = spr.pixel_size if spr else 0.02
+			## body drops when the death animation finishes
+			get_tree().create_timer(0.75).timeout.connect(func():
+				if is_instance_valid(battle_grid_instance):
+					battle_grid_instance.add_corpse(corpse_cell, tex, sc, px))
 	if unit_node.has_meta("armor_core") and battle_grid_instance.has_method("set_core_pulse"):
 		battle_grid_instance.set_core_pulse(unit_node.grid_position, false)
 	# After grid removal, so the corpse no longer blocks line of sight / occupies its cell.
@@ -1536,10 +1653,12 @@ func _on_unit_died(unit_node: Unit):
 	# Animace zmizení pro 3D (Scale místo Modulate)
 	# Nepřátelé pomaleji — ať je vidět smrt z pasti / poslední hit
 	var death_dur := 0.95 if unit_node.unit_data and unit_node.unit_data.faction == UnitData.Faction.ENEMY else 0.5
-	var tween = create_tween()
-	tween.tween_property(unit_node, "scale", Vector3.ZERO, death_dur).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
-	
-	await tween.finished
+	if unit_node.has_method("play_death_anim"):
+		await unit_node.play_death_anim(death_dur)
+	else:
+		var tween = create_tween()
+		tween.tween_property(unit_node, "scale", Vector3.ZERO, death_dur).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+		await tween.finished
 	if is_instance_valid(unit_node):
 		unit_node.queue_free()
 
@@ -1888,6 +2007,9 @@ func try_play_card(card: CardData, initial_target: Node3D, target_cell: Vector2i
 
 	_is_action_processing = true
 	var card_played_successfully = false
+	# Attack cards: the hero lunges at the target (visual only).
+	if is_instance_valid(_player_unit_node) and initial_target is Unit and initial_target != _player_unit_node and _card_has_enemy_play_target(card):
+		_player_unit_node.play_lunge_toward((initial_target as Unit).global_position)
 	
 	var card_ui_to_remove = _selected_card_ui
 	
@@ -2257,6 +2379,7 @@ func _move_unit_along_path(unit: Unit, path: Array[Vector2i], step_duration: flo
 
 		if has_node("/root/AudioManager"):
 			AudioManager.play_footstep()
+		unit.play_step_hop(step_duration)
 
 		await get_tree().create_timer(step_duration).timeout
 
@@ -3178,6 +3301,7 @@ func _on_end_turn_button_pressed():
 	if _current_battle_state != BattleState.PLAYER_TURN:
 		return
 	
+	_expire_active_artifacts()
 	# ===== UPRAVENO PRO INICIATIVNÍ SYSTÉM =====
 	_current_battle_state = BattleState.PROCESSING
 	end_turn_button.disabled = true
@@ -5295,3 +5419,36 @@ func _find_spawn_position(near_unit: Unit) -> Vector2i:
 				return pos
 
 	return Vector2i(-1, -1)
+
+
+## STS-style HUD placement: big End Turn beside the hand (bottom-right),
+## draw pile bottom-left, discard pile bottom-right, turn counter above End Turn.
+func _apply_hud_layout() -> void:
+	var vp := Vector2(1920, 1080)
+	if is_instance_valid(end_turn_button):
+		end_turn_button.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		end_turn_button.position = Vector2(vp.x - 300, vp.y - 250)
+		end_turn_button.size = Vector2(240, 76)
+		end_turn_button.custom_minimum_size = Vector2(240, 76)
+		end_turn_button.add_theme_font_override("font", load("res://art/fonts/ui_title.tres"))
+		end_turn_button.add_theme_font_size_override("font_size", 30)
+		end_turn_button.add_theme_color_override("font_color", Color(1.0, 0.9, 0.62))
+	var turn_lbl = get_node_or_null("CanvasLayer/TurnCounterLabel")
+	if turn_lbl:
+		turn_lbl.position = Vector2(vp.x - 300, vp.y - 312)
+		turn_lbl.size = Vector2(240, 48)
+		turn_lbl.add_theme_font_size_override("font_size", 28)
+	if is_instance_valid(win_button):
+		win_button.position = Vector2(vp.x - 300, vp.y - 360)
+	var canvas := get_node_or_null("CanvasLayer")
+	if canvas and not canvas.has_node("EnergyOrb"):
+		var orb := EnergyOrb.new()
+		orb.name = "EnergyOrb"
+		canvas.add_child(orb)
+		orb.position = Vector2(165, vp.y - 290)
+	for pair in [[draw_pile_button, Vector2(48, vp.y - 330)], [discard_pile_button, Vector2(vp.x - 130, vp.y - 140)]]:
+		var b: Control = pair[0]
+		if is_instance_valid(b):
+			b.set_anchors_preset(Control.PRESET_TOP_LEFT)
+			b.position = pair[1]
+			b.scale = Vector2(1.8, 1.8)

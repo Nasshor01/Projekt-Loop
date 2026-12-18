@@ -9,7 +9,13 @@
 [ext_resource type="Resource" uid="uid://j1hw0ay1tfc" path="res://data/events/wizard_altar.tres" id="6_d4osh"]
 [ext_resource type="Resource" uid="uid://hunterdossier01lp" path="res://data/events/hunter_dossier.tres" id="7_dossier"]
 
+[ext_resource type="Resource" path="res://data/events/abandoned_camp.tres" id="new_abandoned_camp"]
+[ext_resource type="Resource" path="res://data/events/pilgrim_shrine.tres" id="new_pilgrim_shrine"]
+[ext_resource type="Resource" path="res://data/events/gambler.tres" id="new_gambler"]
+[ext_resource type="Resource" path="res://data/events/wounded_knight.tres" id="new_wounded_knight"]
+[ext_resource type="Resource" path="res://data/events/holy_spring.tres" id="new_holy_spring"]
+
 [resource]
 script = ExtResource("2_3elwm")
-events = Array[ExtResource("1_axn4n")]([ExtResource("2_bbfdj"), ExtResource("3_1ghdd"), ExtResource("4_xnluc"), ExtResource("5_xstiq"), ExtResource("6_d4osh"), ExtResource("7_dossier")])
+events = Array[ExtResource("1_axn4n")]([ExtResource("2_bbfdj"), ExtResource("3_1ghdd"), ExtResource("4_xnluc"), ExtResource("5_xstiq"), ExtResource("6_d4osh"), ExtResource("7_dossier"), ExtResource("new_abandoned_camp"), ExtResource("new_pilgrim_shrine"), ExtResource("new_gambler"), ExtResource("new_wounded_knight"), ExtResource("new_holy_spring")])
 metadata/_custom_type_script = "uid://dk5jmo4f0mewj"

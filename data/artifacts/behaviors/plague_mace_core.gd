@@ -1,6 +1,6 @@
 extends ArtifactBehavior
 
-const POISON_VALUE := 1
+const POISON_VALUE := 2
 const POISON_THRESHOLD := 5
 const BONUS_DAMAGE := 2
 

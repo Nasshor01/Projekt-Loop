@@ -8,7 +8,7 @@
 script = ExtResource("1_data")
 artifact_id = "spiral_bulwark"
 artifact_name = "Spiral Bulwark"
-description = "Gain 2 Thorns. When Thorns deal damage: +1 Block (max 3x/turn)."
+description = "Gain 3 Thorns. When Thorns deal damage: +1 Block (max 3x/turn)."
 texture = ExtResource("2_tex")
 behavior_script = ExtResource("3_beh")
 in_live_pool = true

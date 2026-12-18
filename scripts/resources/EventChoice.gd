@@ -29,19 +29,21 @@ func can_afford() -> bool:
 	return true
 
 func get_full_text() -> String:
-	"""Vrátí kompletní text pro tlačítko"""
-	var text = tr(choice_text)
-	
-	# Přidej cenu
+	"""Button text: choice name, then cost → reward on one line, so players don't need the tooltip."""
+	var text = "[b]" + tr(choice_text) + "[/b]"
+	if success_chance < 1.0 and show_success_chance:
+		text += " " + TranslationHelper.tr_format("event.choice.success_chance", {"value": int(success_chance * 100)})
+	var parts: PackedStringArray = []
 	if cost:
 		var cost_desc = cost.get_cost_description()
 		if cost_desc != "":
-			text += "\n[font_size=16]" + cost_desc + "[/font_size]"
-	
-	# Přidej šanci
-	if success_chance < 1.0 and show_success_chance:
-		text += " " + TranslationHelper.tr_format("event.choice.success_chance", {"value": int(success_chance * 100)})
-	
+			parts.append(cost_desc)
+	if reward:
+		var reward_desc: String = reward.get_reward_description()
+		if reward_desc != "":
+			parts.append("[color=#9fe39a]" + reward_desc + "[/color]")
+	if not parts.is_empty():
+		text += "\n[font_size=21]" + "  →  ".join(parts) + "[/font_size]"
 	return text
 
 func get_tooltip() -> String:

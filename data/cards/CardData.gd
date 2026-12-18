@@ -616,7 +616,7 @@ func _get_condition_shorthand(effect: CardEffectData, effect_type: String) -> St
 			bonus_str = "+" + _num(bonus) + " " + _img("heal")
 		_:
 			bonus_str = "+" + _num(bonus)
-	return cond_desc + ": " + bonus_str
+	return (cond_desc if cond_desc.ends_with(":") else cond_desc + ":") + " " + bonus_str
 
 func _get_target_description(effect: CardEffectData) -> String:
 	"""Vrátí stručný popis cíle efektu"""

@@ -195,6 +195,7 @@ func _ready():
 		_initiative_hover_base_scale = _sprite_node.scale
 		# Offset zůstává v pixelech (node scale ho stejně zmenší ve world space).
 		_sprite_node.offset = Vector2(0, unit_data.sprite_offset_y)
+		_add_blob_shadow(display_scale)
 		if unit_data.unit_id == "wraith":
 			_sprite_node.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			_sprite_node.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
@@ -243,7 +244,8 @@ func _exit_tree() -> void:
 func _apply_ng_plus_scaling():
 	"""Aplikuje NG+ scaling na enemy jednotky - nejen čísla, ale i mechaniky."""
 	var loop = PlayerData.loop_level
-	var stat_multiplier = 1.0 + (loop * 0.3)
+	## +20 %/loop (was +30 %): each loop now also has a themed modifier (LoopThemes).
+	var stat_multiplier = 1.0 + (loop * 0.2)
 	
 	# Základní stat scaling (HP, damage)
 	unit_data.max_health = int(unit_data.max_health * stat_multiplier)
@@ -266,6 +268,8 @@ func _apply_ng_plus_scaling():
 		# ale zvýšíme útok o dalších 10% za každý loop nad 3)
 		var extra_loop_bonus = (loop - 3) * 0.1
 		unit_data.attack_damage = int(unit_data.attack_damage * (1.0 + extra_loop_bonus))
+	# Themed loop modifier last, so generic NG+ block above doesn't overwrite it.
+	LoopThemes.apply_spawn_modifier(self)
 
 func _process(_delta: float) -> void:
 	if _web_ui_throttle and Engine.get_process_frames() % 3 != 0:
@@ -276,6 +280,7 @@ func _process(_delta: float) -> void:
 		_update_intent_icon_screen_position()
 		_update_intent_icon_scale()
 	_update_body_pulse()
+	_update_anim_transform(_delta)
 
 func set_last_attacker(attacker: Unit):
 	last_attacker = attacker
@@ -311,7 +316,13 @@ func attack(target: Node, extra_additive: int = 0, damage_type: int = 0, _is_hol
 	
 	if unit_data and unit_data.unit_id == "wraith" and target.has_method("set_meta"):
 		target.set_meta("incoming_soul_drain", true)
-	await target.take_damage(damage, true)
+	if target is Node3D:
+		await play_attack_motion(target as Node3D)
+	if not is_instance_valid(target):
+		return
+	var landed = await target.take_damage(damage, true)
+	if landed and PlayerData.loop_level > 0 and unit_data and unit_data.faction == UnitData.Faction.ENEMY:
+		LoopThemes.apply_on_hit_modifier(self, target)
 
 ## Returns false if the hit was dodged (no HP/block change). Dodge only applies to attack hits
 ## (allow_dodge=true); DoT / terrain / forced damage should pass allow_dodge=false.
@@ -377,6 +388,7 @@ func take_damage(amount: int, already_calculated: bool = false, is_rpc_sync: boo
 	if absorbed_by_block > 0 or damage_to_deal > 0:
 		var hp_hit: int = damage_to_deal - absorbed_by_block
 		_play_hit_flash(hp_hit > 0)
+		_play_hit_react(hp_hit > 0)
 		var battle_scene = get_tree().get_first_node_in_group("battle_scene")
 		if battle_scene and battle_scene.has_method("add_screen_shake"):
 			battle_scene.add_screen_shake(hp_hit, absorbed_by_block, unit_data.faction == UnitData.Faction.PLAYER)
@@ -2343,3 +2355,290 @@ func apply_ai_meta(meta: Dictionary):
 		set_meta("slam_cooldown", int(meta["slam_cooldown"]))
 	if meta.has("earth_moved_last"):
 		set_meta("earth_moved_last", bool(meta["earth_moved_last"]))
+
+
+## Soft contact shadow under the unit — grounds billboard sprites in the 2.5D arena.
+static var _blob_shadow_mesh: QuadMesh = null
+func _add_blob_shadow(display_scale: float) -> void:
+	if has_node("BlobShadow"):
+		return
+	if _blob_shadow_mesh == null:
+		var g := Gradient.new()
+		g.set_color(0, Color(0, 0, 0, 0.75))
+		g.set_color(1, Color(0, 0, 0, 0))
+		g.add_point(0.55, Color(0, 0, 0, 0.38))
+		var t := GradientTexture2D.new()
+		t.gradient = g
+		t.fill = GradientTexture2D.FILL_RADIAL
+		t.fill_from = Vector2(0.5, 0.5)
+		t.fill_to = Vector2(1.0, 0.5)
+		t.width = 64
+		t.height = 64
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.albedo_texture = t
+		m.disable_receive_shadows = true
+		_blob_shadow_mesh = QuadMesh.new()
+		_blob_shadow_mesh.size = Vector2(2.3, 1.4)
+		_blob_shadow_mesh.material = m
+	var mi := MeshInstance3D.new()
+	mi.name = "BlobShadow"
+	mi.mesh = _blob_shadow_mesh
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.rotation_degrees = Vector3(-90, 0, 0)
+	mi.position = Vector3(0, 0.03, 0)
+	var s := clampf(display_scale, 0.7, 1.6)
+	mi.scale = Vector3(s, s, 1)
+	add_child(mi)
+
+
+# ===========================================================================
+# Combat animation layer (purely visual; never changes timing-critical state)
+#  - idle breathing bob, step hop, attack lunge / projectile, hit knockback +
+#    impact sparks, death burst. Sprite offset = rest + _anim_offset + hop + bob.
+# ===========================================================================
+const LUNGE_DISTANCE := 0.75
+const RANGED_THRESHOLD := 2.6 ## world units (> ~1 cell) → projectile instead of lunge
+var _anim_offset: Vector3 = Vector3.ZERO
+var _hop: float = 0.0
+var _bob_phase: float = randf() * TAU
+var _sprite_rest_pos: Vector3 = Vector3(INF, INF, INF)
+static var _fx_dot_tex: Texture2D = null
+
+func _update_anim_transform(delta: float) -> void:
+	if not _sprite_node:
+		return
+	if _sprite_rest_pos.x == INF:
+		_sprite_rest_pos = _sprite_node.position
+	_bob_phase += delta * 2.1
+	var bob := sin(_bob_phase) * 0.045 if current_health > 0 else 0.0
+	_sprite_node.position = _sprite_rest_pos + _anim_offset + Vector3(0, _hop + bob, 0)
+
+## Attacker motion before damage lands. Melee: anticipation + lunge (damage at apex).
+## Ranged: a glowing bolt flies to the target.
+func play_attack_motion(target: Node3D) -> void:
+	if not is_instance_valid(target) or not is_inside_tree():
+		return
+	var to := target.global_position - global_position
+	to.y = 0.0
+	if to.length() < 0.05:
+		return
+	if to.length() > RANGED_THRESHOLD:
+		await _fire_projectile(target)
+		return
+	var dir := to.normalized()
+	var tw := create_tween()
+	tw.tween_property(self, "_anim_offset", -dir * 0.22, 0.07).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.tween_property(self, "_anim_offset", dir * LUNGE_DISTANCE, 0.09).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	await tw.finished
+	var back := create_tween()
+	back.tween_property(self, "_anim_offset", Vector3.ZERO, 0.24).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+## Non-blocking lunge for card plays (BattleScene starts it, damage follows ~0.15 s later).
+func play_lunge_toward(world_pos: Vector3) -> void:
+	var to := world_pos - global_position
+	to.y = 0.0
+	if to.length() < 0.05:
+		return
+	var dir := to.normalized()
+	var tw := create_tween()
+	tw.tween_property(self, "_anim_offset", -dir * 0.2, 0.06).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.tween_property(self, "_anim_offset", dir * LUNGE_DISTANCE, 0.09).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.tween_property(self, "_anim_offset", Vector3.ZERO, 0.24).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+## Small hop per grid step (called from BattleScene while the unit glides).
+func play_step_hop(duration: float) -> void:
+	var tw := create_tween()
+	tw.tween_property(self, "_hop", 0.32, duration * 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tw.tween_property(self, "_hop", 0.0, duration * 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+
+func _sprite_center_world() -> Vector3:
+	var y := 1.0
+	if _sprite_node and _sprite_node.texture:
+		y = _sprite_node.texture.get_size().y * _sprite_node.pixel_size * _sprite_node.scale.y * 0.45
+	return global_position + Vector3(0, y, 0)
+
+func _play_hit_react(hp_hit: bool) -> void:
+	var dir := Vector3(0, 0, 1)
+	var att := get_last_attacker()
+	if is_instance_valid(att):
+		dir = global_position - att.global_position
+		dir.y = 0.0
+		dir = dir.normalized() if dir.length() > 0.01 else Vector3(0, 0, 1)
+	var tw := create_tween()
+	tw.tween_property(self, "_anim_offset", dir * 0.38, 0.05).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(self, "_anim_offset", Vector3.ZERO, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_spawn_burst(_sprite_center_world(), Color(1.0, 0.42, 0.18) if hp_hit else Color(0.55, 0.8, 1.0), 18, 3.2)
+
+static func _dot_tex() -> Texture2D:
+	if _fx_dot_tex == null:
+		var g := Gradient.new()
+		g.set_color(0, Color(1, 1, 1, 1))
+		g.set_color(1, Color(1, 1, 1, 0))
+		var t := GradientTexture2D.new()
+		t.gradient = g
+		t.fill = GradientTexture2D.FILL_RADIAL
+		t.fill_from = Vector2(0.5, 0.5)
+		t.fill_to = Vector2(1.0, 0.5)
+		t.width = 32
+		t.height = 32
+		_fx_dot_tex = t
+	return _fx_dot_tex
+
+func _fx_material() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.vertex_color_use_as_albedo = true
+	m.albedo_texture = _dot_tex()
+	return m
+
+## One-shot spark burst in world space (auto-frees).
+func _spawn_burst(at: Vector3, col: Color, amount: int, speed: float, up_bias: float = 0.6) -> void:
+	var root := get_tree().get_first_node_in_group("battle_scene")
+	if root == null:
+		return
+	var p := CPUParticles3D.new()
+	p.one_shot = true
+	p.explosiveness = 0.95
+	p.amount = amount
+	p.lifetime = 0.55
+	p.direction = Vector3(0, up_bias, 0)
+	p.spread = 180.0
+	p.initial_velocity_min = speed * 0.5
+	p.initial_velocity_max = speed
+	p.gravity = Vector3(0, -6.0, 0)
+	p.damping_min = 2.0
+	p.damping_max = 4.0
+	p.scale_amount_min = 0.6
+	p.scale_amount_max = 1.2
+	var grad := Gradient.new()
+	grad.set_color(0, Color(1, 1, 0.9, 1))
+	grad.set_color(1, Color(col.r, col.g, col.b, 0))
+	grad.add_point(0.25, col)
+	p.color_ramp = grad
+	var q := QuadMesh.new()
+	q.size = Vector2(0.22, 0.22)
+	q.material = _fx_material()
+	p.mesh = q
+	p.emitting = false
+	root.add_child(p)
+	p.global_position = at
+	p.restart()
+	get_tree().create_timer(1.2).timeout.connect(func(): if is_instance_valid(p): p.queue_free())
+
+func _fire_projectile(target: Node3D) -> void:
+	var root := get_tree().get_first_node_in_group("battle_scene")
+	if root == null:
+		return
+	var col := Color(1.0, 0.7, 0.3)
+	if unit_data and unit_data.faction == UnitData.Faction.PLAYER:
+		col = Color(1.0, 0.92, 0.55)
+	## small recoil
+	var to := target.global_position - global_position
+	to.y = 0
+	var rc := create_tween()
+	rc.tween_property(self, "_anim_offset", -to.normalized() * 0.18, 0.06)
+	rc.tween_property(self, "_anim_offset", Vector3.ZERO, 0.2)
+	var bolt := MeshInstance3D.new()
+	var sph := QuadMesh.new()
+	sph.size = Vector2(0.55, 0.55)
+	var m := _fx_material()
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.albedo_color = col * 1.6
+	m.vertex_color_use_as_albedo = false
+	sph.material = m
+	bolt.mesh = sph
+	root.add_child(bolt)
+	var from := _sprite_center_world()
+	var dest: Vector3 = target._sprite_center_world() if target.has_method("_sprite_center_world") else target.global_position + Vector3(0, 1, 0)
+	bolt.global_position = from
+	var trail := CPUParticles3D.new()
+	trail.amount = 24
+	trail.lifetime = 0.25
+	trail.local_coords = false
+	trail.gravity = Vector3.ZERO
+	trail.initial_velocity_max = 0.3
+	trail.scale_amount_min = 0.5
+	trail.scale_amount_max = 0.9
+	var tg := Gradient.new()
+	tg.set_color(0, col)
+	tg.set_color(1, Color(col.r, col.g, col.b, 0))
+	trail.color_ramp = tg
+	var tq := QuadMesh.new()
+	tq.size = Vector2(0.28, 0.28)
+	tq.material = _fx_material()
+	trail.mesh = tq
+	bolt.add_child(trail)
+	var dur := clampf(from.distance_to(dest) / 22.0, 0.12, 0.35)
+	var tw := create_tween()
+	tw.tween_method(func(t: float):
+		if is_instance_valid(bolt):
+			bolt.global_position = from.lerp(dest, t) + Vector3(0, sin(t * PI) * 0.6, 0), 0.0, 1.0, dur)
+	await tw.finished
+	if is_instance_valid(bolt):
+		bolt.queue_free()
+
+## Death: bright soul burst + dust ring (BattleScene still scales the unit away).
+func play_death_fx() -> void:
+	var c := _sprite_center_world()
+	_spawn_burst(c, Color(0.95, 0.9, 1.0), 26, 4.0, 1.0)
+	_spawn_burst(global_position + Vector3(0, 0.1, 0), Color(0.6, 0.5, 0.42), 20, 2.6, 0.15)
+
+
+## Death: white flash + stagger, then collapse (squash + sink + darken) while a soul
+## wisp rises and dust bursts. The fallen body is left by BattleGrid.add_corpse.
+func play_death_anim(duration: float) -> void:
+	play_death_fx()
+	if not _sprite_node:
+		return
+	var base_scale: Vector3 = _sprite_node.scale
+	var tw := create_tween()
+	tw.tween_property(_sprite_node, "modulate", Color(3.0, 3.0, 3.0, 1.0), 0.06)
+	tw.tween_property(_sprite_node, "modulate", Color(1.0, 0.55, 0.5, 1.0), 0.12)
+	tw.parallel().tween_property(self, "_anim_offset", _anim_offset + Vector3(0.12, 0, 0), 0.06)
+	tw.tween_property(self, "_anim_offset", Vector3(-0.1, 0, 0), 0.06)
+	tw.tween_property(self, "_anim_offset", Vector3.ZERO, 0.06)
+	var col_t := maxf(0.25, duration - 0.3)
+	tw.tween_property(_sprite_node, "scale", Vector3(base_scale.x * 1.25, base_scale.y * 0.08, base_scale.z), col_t).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(_sprite_node, "modulate", Color(0.2, 0.17, 0.2, 1.0), col_t)
+	tw.parallel().tween_property(self, "_hop", -0.15, col_t)
+	_spawn_soul_wisp()
+	await tw.finished
+	_spawn_burst(global_position + Vector3(0, 0.1, 0), Color(0.55, 0.48, 0.42), 14, 2.0, 0.1)
+
+func _spawn_soul_wisp() -> void:
+	var root := get_tree().get_first_node_in_group("battle_scene")
+	if root == null:
+		return
+	var p := CPUParticles3D.new()
+	p.amount = 22
+	p.lifetime = 1.1
+	p.one_shot = true
+	p.explosiveness = 0.3
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 0.35
+	p.direction = Vector3.UP
+	p.spread = 15.0
+	p.gravity = Vector3(0, 2.5, 0)
+	p.initial_velocity_min = 0.6
+	p.initial_velocity_max = 1.4
+	p.scale_amount_min = 0.8
+	p.scale_amount_max = 1.5
+	var g := Gradient.new()
+	g.set_color(0, Color(0.85, 0.9, 1.0, 0.0))
+	g.set_color(1, Color(0.6, 0.7, 1.0, 0.0))
+	g.add_point(0.2, Color(0.85, 0.92, 1.0, 0.85))
+	p.color_ramp = g
+	var q := QuadMesh.new()
+	q.size = Vector2(0.3, 0.3)
+	q.material = _fx_material()
+	p.mesh = q
+	p.emitting = false
+	root.add_child(p)
+	p.global_position = _sprite_center_world()
+	p.restart()
+	get_tree().create_timer(2.0).timeout.connect(func(): if is_instance_valid(p): p.queue_free())

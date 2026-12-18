@@ -50,7 +50,7 @@ enabled=PackedStringArray("res://addons/arena_painter/plugin.cfg")
 [gui]
 
 theme/custom="res://art/ui/game_theme.tres"
-theme/custom_font="uid://bhj8pjkqc1umb"
+theme/custom_font="res://art/fonts/ui_body.tres"
 
 [input]
 

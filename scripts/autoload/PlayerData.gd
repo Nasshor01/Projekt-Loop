@@ -22,6 +22,8 @@ var exhaust_pile: Array[CardData] = []
 var current_energy: int = 3
 var max_energy: int = 3
 var max_hp: int = 50
+## Run-long max HP change from events / curses (survives apply_passive_skills recalcs).
+var run_max_hp_modifier: int = 0
 var current_hp: int = 50
 var artifacts: Array[ArtifactsData] = []
 var gold: int = 0:
@@ -141,6 +143,7 @@ func record_encounter(encounter: EncounterData) -> void:
 func start_new_run_state():
 	EventManager.start_new_run()
 	loop_level = 0
+	run_max_hp_modifier = 0
 	
 	# 1. Resetujeme balíček na startovní a počítadla použití karet
 	master_deck.clear()
@@ -316,6 +319,8 @@ func apply_passive_skills(preserve_run_vitals: bool = true):
 		critical_chance += ArtifactManager.get_critical_chance()
 		thorns_damage += ArtifactManager.get_thorns_damage()
 	
+	## Event/curse max HP changes must survive this recalculation (was wiped on every artifact pickup).
+	max_hp = maxi(1, max_hp + run_max_hp_modifier)
 	if preserve_run_vitals:
 		# Max HP změna: heal jen o delta (20/50 + Apple → 25/55), ne fullheal na max.
 		var max_hp_delta: int = max_hp - old_max_hp
@@ -742,7 +747,8 @@ func change_max_hp(amount: int):
 	Bezpečně změní maximální HP hráče a zajistí aktualizaci UI.
 	'amount' může být kladné (zvýšení) i záporné (snížení).
 	"""
-	# Změníme maximální HP
+	# Změníme maximální HP (a zapamatujeme si to pro přepočty pasivů)
+	run_max_hp_modifier += amount
 	max_hp += amount
 	
 	# Zajistíme, aby hráč neměl víc životů, než je nové maximum

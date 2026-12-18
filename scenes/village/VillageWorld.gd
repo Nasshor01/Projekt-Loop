@@ -27,6 +27,11 @@ var _drag_button: int = 0
 
 func _ready() -> void:
 	_apply_view()
+	if plateau and not plateau.has_node("Ambience"):
+		var amb := VillageAmbience.new()
+		amb.name = "Ambience"
+		plateau.add_child(amb)
+		plateau.move_child(amb, 1) ## above the ground sheet, below the buildings
 	camera.enabled = true
 	camera.make_current()
 	# Area2D hover/click on ruins needs viewport picking (off by default in Godot 4).
