@@ -233,6 +233,7 @@ func _ready():
 	atmosphere.name = "BattleAtmosphere"
 	add_child(atmosphere)
 	atmosphere.setup(battle_grid_instance, camera_3d)
+	_apply_hud_layout()
 	
 	start_player_spawn_selection()
 	call_deferred("_reserve_artifacts_below_initiative")
@@ -5301,3 +5302,36 @@ func _find_spawn_position(near_unit: Unit) -> Vector2i:
 				return pos
 
 	return Vector2i(-1, -1)
+
+
+## STS-style HUD placement: big End Turn beside the hand (bottom-right),
+## draw pile bottom-left, discard pile bottom-right, turn counter above End Turn.
+func _apply_hud_layout() -> void:
+	var vp := Vector2(1920, 1080)
+	if is_instance_valid(end_turn_button):
+		end_turn_button.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		end_turn_button.position = Vector2(vp.x - 300, vp.y - 250)
+		end_turn_button.size = Vector2(240, 76)
+		end_turn_button.custom_minimum_size = Vector2(240, 76)
+		end_turn_button.add_theme_font_override("font", load("res://art/fonts/ui_title.tres"))
+		end_turn_button.add_theme_font_size_override("font_size", 30)
+		end_turn_button.add_theme_color_override("font_color", Color(1.0, 0.9, 0.62))
+	var turn_lbl = get_node_or_null("CanvasLayer/TurnCounterLabel")
+	if turn_lbl:
+		turn_lbl.position = Vector2(vp.x - 300, vp.y - 312)
+		turn_lbl.size = Vector2(240, 48)
+		turn_lbl.add_theme_font_size_override("font_size", 28)
+	if is_instance_valid(win_button):
+		win_button.position = Vector2(vp.x - 300, vp.y - 360)
+	var canvas := get_node_or_null("CanvasLayer")
+	if canvas and not canvas.has_node("EnergyOrb"):
+		var orb := EnergyOrb.new()
+		orb.name = "EnergyOrb"
+		canvas.add_child(orb)
+		orb.position = Vector2(290, vp.y - 300)
+	for pair in [[draw_pile_button, Vector2(48, vp.y - 330)], [discard_pile_button, Vector2(vp.x - 130, vp.y - 140)]]:
+		var b: Control = pair[0]
+		if is_instance_valid(b):
+			b.set_anchors_preset(Control.PRESET_TOP_LEFT)
+			b.position = pair[1]
+			b.scale = Vector2(1.8, 1.8)
