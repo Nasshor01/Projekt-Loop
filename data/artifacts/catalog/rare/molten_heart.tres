@@ -8,7 +8,7 @@
 script = ExtResource("1_data")
 artifact_id = "molten_heart"
 artifact_name = "Molten Heart"
-description = "Start of turn: +1 Strength. When you apply Burn: heal 1."
+description = "Start of turn: +2 Strength. When you apply Burn: heal 1."
 texture = ExtResource("2_tex")
 behavior_script = ExtResource("3_beh")
 in_live_pool = true

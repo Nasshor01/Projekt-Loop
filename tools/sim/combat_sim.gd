@@ -33,6 +33,7 @@ var mode := "baseline"
 var reps := 2
 var count := 40
 var seed_base := 1000
+var dirs: Array = ARTIFACT_DIRS
 var _out: FileAccess
 var _rng := RandomNumberGenerator.new()
 var _combat_over := false
@@ -51,6 +52,7 @@ func _ready() -> void:
 			"reps": reps = int(kv[1])
 			"n": count = int(kv[1])
 			"seed": seed_base = int(kv[1])
+			"dirs": dirs = Array(kv[1].split(","))
 	_rng.seed = seed_base
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://session.lock"))
 	_out = FileAccess.open(out_path, FileAccess.WRITE)
@@ -68,7 +70,7 @@ func _ready() -> void:
 
 func _all_artifacts() -> Array:
 	var res: Array = []
-	for d in ARTIFACT_DIRS:
+	for d in dirs:
 		var dir := "res://data/artifacts/catalog/%s/" % d
 		for f in DirAccess.get_files_at(dir):
 			if f.ends_with(".tres"):

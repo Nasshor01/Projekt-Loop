@@ -1,6 +1,6 @@
 extends ArtifactBehavior
 
-const START_THORNS := 2
+const START_THORNS := 3
 const MAX_BLOCK_PER_TURN := 3
 
 

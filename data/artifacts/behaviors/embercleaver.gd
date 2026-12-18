@@ -1,8 +1,8 @@
 extends ArtifactBehavior
 
-const BURN_VALUE := 1
+const BURN_VALUE := 2
 const BURN_DURATION := 3
-const DEATH_BURST_DAMAGE := 4
+const DEATH_BURST_DAMAGE := 6
 
 
 func on_damage_dealt(ctx: Dictionary = {}) -> void:

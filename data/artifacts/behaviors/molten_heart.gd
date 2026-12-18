@@ -1,6 +1,6 @@
 extends ArtifactBehavior
 
-const STRENGTH_VALUE := 1
+const STRENGTH_VALUE := 2
 
 
 func on_turn_start(ctx: Dictionary = {}) -> void:
