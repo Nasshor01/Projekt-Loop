@@ -35,8 +35,8 @@ const THEMES := [
 	{
 		"id": "plague",
 		"name": "loop.theme.plague.name", "desc": "loop.theme.plague.desc",
-		"ambient": Color(0.42, 0.48, 0.4), "fog": Color(0.055, 0.08, 0.04), "bg": Color(0.03, 0.05, 0.02),
-		"key": Color(0.92, 1.0, 0.8), "fill": Color(0.45, 0.75, 0.45),
+		"ambient": Color(0.4, 0.43, 0.39), "fog": Color(0.055, 0.08, 0.04), "bg": Color(0.03, 0.05, 0.02),
+		"key": Color(0.95, 0.97, 0.85), "fill": Color(0.45, 0.75, 0.45),
 		"particles": "spores", "particle_color": Color(0.6, 1.0, 0.35),
 		"map_tint": Color(0.75, 0.95, 0.65), "torch": Color(0.55, 1.0, 0.35),
 		"modifier": "plague",

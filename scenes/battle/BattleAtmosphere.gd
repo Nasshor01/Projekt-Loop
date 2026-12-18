@@ -43,17 +43,14 @@ func setup(grid: Node3D, camera: Camera3D) -> void:
 	_hide_space_background()
 	_build_environment()
 	_build_lights()
+	## Every world is built from the same textured ruins; loops change what
+	## happened to them (snow, molten cracks, moss & swamp, void) — no primitive props.
 	var tid := String(_theme.get("id", "ruins"))
-	if tid == "void":
-		_build_void_world()
-	else:
+	if tid != "void":
 		_build_ground()
-		_build_courtyard_ring()
-		match tid:
-			"frost": _build_frost_props()
-			"inferno": _build_inferno_props()
-			"plague": _build_plague_props()
-			_: _build_pillars_and_torches()
+	_build_courtyard_ring()
+	_build_pillars_and_torches()
+	_dress_world(tid)
 	_build_dust()
 	if tid == "ruins":
 		_build_backdrop()
@@ -140,7 +137,7 @@ func _build_ground() -> void:
 	var g_mid := Color(0.09, 0.075, 0.07)
 	var g_hi := Color(0.16, 0.13, 0.12)
 	match String(_theme.get("id", "")):
-		"frost": g_lo = Color(0.16, 0.2, 0.27); g_mid = Color(0.34, 0.4, 0.5); g_hi = Color(0.5, 0.56, 0.66)
+		"frost": g_lo = Color(0.07, 0.08, 0.11); g_mid = Color(0.16, 0.18, 0.23); g_hi = Color(0.3, 0.33, 0.4)
 		"inferno": g_lo = Color(0.03, 0.02, 0.02); g_mid = Color(0.08, 0.05, 0.045); g_hi = Color(0.16, 0.09, 0.07)
 		"plague": g_lo = Color(0.03, 0.05, 0.03); g_mid = Color(0.07, 0.1, 0.05); g_hi = Color(0.14, 0.17, 0.08)
 	ramp.set_color(0, g_lo)
@@ -630,9 +627,9 @@ render_mode specular_schlick_ggx;
 void fragment(){
 	vec2 uv = UV * 10.0;
 	float r = sin(uv.x*3.0 + TIME*0.8) * 0.5 + sin(uv.y*2.6 - TIME*0.6) * 0.5;
-	ALBEDO = vec3(0.07, 0.12, 0.05) + vec3(0.03, 0.06, 0.02) * r;
-	ROUGHNESS = 0.15;
-	METALLIC = 0.2;
+	ALBEDO = vec3(0.025, 0.04, 0.02) + vec3(0.01, 0.02, 0.008) * r;
+	ROUGHNESS = 0.55;
+	METALLIC = 0.0;
 	EMISSION = vec3(0.015, 0.04, 0.01) * (0.6 + 0.4 * r);
 }
 """
@@ -741,3 +738,90 @@ func _physics_process(_d: float) -> void:
 		if is_instance_valid(_floaters[i]):
 			_floaters[i].position.y = _floater_base[i] + sin(_time * 0.6 + i * 1.3) * 0.35
 			_floaters[i].rotation.y += 0.002 * (1 if i % 2 == 0 else -1)
+
+
+const THEME_OVERLAY_SHADER := preload("res://art/shaders/world_theme_overlay.gdshader")
+
+func _overlay(mode: int, strength: float = 1.0) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = THEME_OVERLAY_SHADER
+	m.set_shader_parameter("mode", mode)
+	m.set_shader_parameter("strength", strength)
+	return m
+
+func _apply_overlay_recursive(n: Node, mat: Material) -> void:
+	if n is MeshInstance3D and (n as MeshInstance3D).material_override is StandardMaterial3D:
+		(n as MeshInstance3D).material_overlay = mat
+	for c in n.get_children():
+		_apply_overlay_recursive(c, mat)
+
+func _dress_world(tid: String) -> void:
+	var ring := get_node_or_null("CourtyardRing")
+	var ruins := get_node_or_null("Ruins")
+	match tid:
+		"frost":
+			var snow := _overlay(1)
+			for r in [ring, ruins]:
+				if r: _apply_overlay_recursive(r, snow)
+			## light dusting on the arena edges' sunken tiles only (arena stays readable)
+		"inferno":
+			var lava := _overlay(2)
+			for r in [ring, ruins]:
+				if r: _apply_overlay_recursive(r, lava)
+			_build_lava_pools()
+		"plague":
+			var moss := _overlay(3)
+			for r in [ring, ruins]:
+				if r: _apply_overlay_recursive(r, moss)
+			_build_swamp_water()
+		"void":
+			var rift := _overlay(4)
+			for r in [ring, ruins]:
+				if r: _apply_overlay_recursive(r, rift)
+			_make_ruins_float(ring, ruins)
+
+func _build_lava_pools() -> void:
+	var root := Node3D.new(); root.name = "LavaPools"; add_child(root)
+	var lava := _lava_material()
+	for pos in _ring_positions(7, 4.0, 9.0):
+		var pool := MeshInstance3D.new()
+		var pm := PlaneMesh.new(); pm.size = Vector2(_rng.randf_range(2.5, 4.5), _rng.randf_range(2.0, 3.5))
+		pool.mesh = pm
+		pool.material_override = lava
+		pool.position = pos + Vector3(0, -0.82, 0)
+		pool.rotation_degrees.y = _rng.randi_range(0, 3) * 90.0
+		pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(pool)
+		var l := OmniLight3D.new()
+		l.light_color = Color(1.0, 0.45, 0.15); l.light_energy = 1.8; l.omni_range = 6.0
+		l.position = pos + Vector3(0, 0.3, 0)
+		root.add_child(l)
+		_torches.append(l); _torch_base.append(l.light_energy)
+
+func _build_swamp_water() -> void:
+	var water := MeshInstance3D.new()
+	water.name = "SwampWater"
+	var wm := PlaneMesh.new(); wm.size = Vector2(160, 160)
+	water.mesh = wm
+	water.material_override = _swamp_material()
+	water.position = _center + Vector3(0, -0.66, 0)
+	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(water)
+
+func _make_ruins_float(ring: Node, ruins: Node) -> void:
+	## The courtyard has broken apart: stones drift in the void around the arena.
+	var bs := get_parent()
+	if bs and bs.has_node("SpaceBackground"):
+		var sb: Node3D = bs.get_node("SpaceBackground")
+		sb.visible = true
+		sb.position.y = -16.0
+	for r in [ring, ruins]:
+		if r == null: continue
+		for c in r.get_children():
+			if c is Node3D:
+				var n := c as Node3D
+				var dist := Vector2(n.position.x - _center.x, n.position.z - _center.z).length()
+				n.position.y += -0.4 - _rng.randf_range(0.0, 1.2) - dist * 0.08
+				n.rotation_degrees += Vector3(_rng.randf_range(-8, 8), 0, _rng.randf_range(-8, 8))
+				_floaters.append(n)
+				_floater_base.append(n.position.y)
