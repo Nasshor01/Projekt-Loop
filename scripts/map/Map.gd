@@ -907,7 +907,7 @@ func _fit_legend_panel() -> void:
 	if not is_instance_valid(legend_panel) or not is_instance_valid(legend_container):
 		return
 	
-	var panel_width := 220.0
+	var panel_width := maxf(220.0, legend_container.get_combined_minimum_size().x + 28.0)
 	var content_height: float = legend_container.get_combined_minimum_size().y + 16.0
 	var viewport_height := get_viewport_rect().size.y
 	var panel_top := maxf(88.0, (viewport_height - content_height) * 0.5)

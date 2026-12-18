@@ -155,6 +155,7 @@ func start_new_run(rng_seed = null):
 		current_seed = rng_seed
 	
 	_is_post_boss_reward = false
+	card_reward_pity = 0.0
 	DebugLogger.log_info("=== STARTING NEW RUN ===", "GAME_FLOW")
 	DebugLogger.log_info("Seed: %d" % current_seed, "GAME_FLOW")
 	
@@ -644,15 +645,25 @@ func _prepare_battle_rewards():
 	# 2. Odměna karet (pro všechny typy kromě bosse) – weighted by rarity + Village library
 	if encounter_type != EncounterData.EncounterType.BOSS:
 		if is_instance_valid(CARD_REWARD_POOL):
+			# Elites pay out better cards (STS-style), and a pity bonus grows after
+			# every reward without an Epic/Legendary so dry streaks don't last.
+			var rare_c := effective_rare_chance + card_reward_pity
+			var epic_c := epic_chance + card_reward_pity * 0.5
+			var leg_c := legendary_chance
+			if encounter_type == EncounterData.EncounterType.ELITE:
+				rare_c += ELITE_RARE_BONUS
+				epic_c += ELITE_EPIC_BONUS
+				leg_c += ELITE_LEGENDARY_BONUS
 			var reward_cards = CARD_REWARD_POOL.pick_weighted_cards(
 				reward_card_count,
-				effective_rare_chance,
+				minf(rare_c, 0.85),
 				PlayerData.selected_class,
 				PlayerData.selected_subclass,
 				PlayerData.unlocked_cards,
-				epic_chance,
-				legendary_chance
+				epic_c,
+				leg_c
 			)
+			_update_card_reward_pity(reward_cards)
 			last_battle_rewards["cards"] = reward_cards
 			if reward_cards.is_empty():
 				print("VAROVÁNÍ: Žádné dostupné karty pro hráče")
@@ -688,6 +699,21 @@ func _prepare_battle_rewards():
 	last_battle_rewards["artifacts"] = artifact_reward
 	print("DEBUG: Připravené odměny: ", last_battle_rewards)
 	
+## Card reward pacing (see _prepare_battle_rewards).
+const ELITE_RARE_BONUS := 0.12
+const ELITE_EPIC_BONUS := 0.10
+const ELITE_LEGENDARY_BONUS := 0.04
+const CARD_PITY_STEP := 0.03
+const CARD_PITY_MAX := 0.18
+var card_reward_pity: float = 0.0
+
+func _update_card_reward_pity(cards: Array) -> void:
+	for c in cards:
+		if c is CardData and (c.rarity == CardData.CardRarity.EPIC or c.rarity == CardData.CardRarity.LEGENDARY):
+			card_reward_pity = 0.0
+			return
+	card_reward_pity = minf(card_reward_pity + CARD_PITY_STEP, CARD_PITY_MAX)
+
 func _get_random_elite_artifact() -> ArtifactsData:
 	if not is_instance_valid(ELITE_ARTIFACT_POOL) or ELITE_ARTIFACT_POOL.artifacts == null or ELITE_ARTIFACT_POOL.artifacts.is_empty():
 		print("VAROVÁNÍ: ELITE_ARTIFACT_POOL je prázdný nebo neexistuje")
