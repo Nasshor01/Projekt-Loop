@@ -43,11 +43,20 @@ func setup(grid: Node3D, camera: Camera3D) -> void:
 	_hide_space_background()
 	_build_environment()
 	_build_lights()
-	_build_ground()
-	_build_courtyard_ring()
-	_build_pillars_and_torches()
+	var tid := String(_theme.get("id", "ruins"))
+	if tid == "void":
+		_build_void_world()
+	else:
+		_build_ground()
+		_build_courtyard_ring()
+		match tid:
+			"frost": _build_frost_props()
+			"inferno": _build_inferno_props()
+			"plague": _build_plague_props()
+			_: _build_pillars_and_torches()
 	_build_dust()
-	_build_backdrop()
+	if tid == "ruins":
+		_build_backdrop()
 	if PERSPECTIVE and _camera:
 		_convert_camera_to_perspective()
 
@@ -127,9 +136,16 @@ func _build_ground() -> void:
 	noise.frequency = 0.012
 	noise.fractal_octaves = 5
 	var ramp := Gradient.new()
-	ramp.set_color(0, Color(0.035, 0.03, 0.035))
-	ramp.set_color(1, Color(0.16, 0.13, 0.12).lerp(_theme.get("ambient", Color.WHITE) * 0.3, 0.35))
-	ramp.add_point(0.55, Color(0.09, 0.075, 0.07))
+	var g_lo := Color(0.035, 0.03, 0.035)
+	var g_mid := Color(0.09, 0.075, 0.07)
+	var g_hi := Color(0.16, 0.13, 0.12)
+	match String(_theme.get("id", "")):
+		"frost": g_lo = Color(0.16, 0.2, 0.27); g_mid = Color(0.34, 0.4, 0.5); g_hi = Color(0.5, 0.56, 0.66)
+		"inferno": g_lo = Color(0.03, 0.02, 0.02); g_mid = Color(0.08, 0.05, 0.045); g_hi = Color(0.16, 0.09, 0.07)
+		"plague": g_lo = Color(0.03, 0.05, 0.03); g_mid = Color(0.07, 0.1, 0.05); g_hi = Color(0.14, 0.17, 0.08)
+	ramp.set_color(0, g_lo)
+	ramp.set_color(1, g_hi)
+	ramp.add_point(0.55, g_mid)
 	var tex := NoiseTexture2D.new()
 	tex.noise = noise
 	tex.width = 512
@@ -462,3 +478,266 @@ func _process(delta: float) -> void:
 	## Keep ortho-style zoom working with the perspective camera.
 	if PERSPECTIVE and _camera and _camera.projection == Camera3D.PROJECTION_PERSPECTIVE:
 		_camera.fov = clampf(BASE_FOV * _camera.size / 20.0, 10.0, 60.0)
+
+
+# ===========================================================================
+# Themed worlds (NG+ loops): each gets its own props, not just a colour grade.
+# All procedural meshes — no new art assets needed.
+# ===========================================================================
+
+func _ring_positions(count: int, min_pad: float, max_pad: float, keep_front_clear: bool = true) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for i in count:
+		var ang := TAU * float(i) / float(count) + _rng.randf_range(-0.25, 0.25)
+		if keep_front_clear and sin(ang) > 0.45:
+			continue
+		var rx := _extent.x + _rng.randf_range(min_pad, max_pad)
+		var rz := _extent.y + _rng.randf_range(min_pad, max_pad)
+		out.append(_center + Vector3(cos(ang) * rx, 0, sin(ang) * rz))
+	return out
+
+func _mat(col: Color, rough: float = 0.8, metal: float = 0.0, emit: Color = Color.BLACK, emit_e: float = 0.0, alpha: float = 1.0) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(col.r, col.g, col.b, alpha)
+	m.roughness = rough
+	m.metallic = metal
+	if emit_e > 0.0:
+		m.emission_enabled = true
+		m.emission = emit
+		m.emission_energy_multiplier = emit_e
+	if alpha < 1.0:
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	return m
+
+func _spike(h: float, r: float, mat: Material, sides: int = 6) -> MeshInstance3D:
+	var c := CylinderMesh.new()
+	c.top_radius = 0.0
+	c.bottom_radius = r
+	c.height = h
+	c.radial_segments = sides
+	c.rings = 1
+	var mi := MeshInstance3D.new()
+	mi.mesh = c
+	mi.material_override = mat
+	mi.position.y = h * 0.5
+	return mi
+
+func _cluster(at: Vector3, mat: Material, n: int, hmin: float, hmax: float, rmin: float, rmax: float, sides: int = 6) -> Node3D:
+	var root := Node3D.new()
+	root.position = at
+	for k in n:
+		var sp := _spike(_rng.randf_range(hmin, hmax), _rng.randf_range(rmin, rmax), mat, sides)
+		var holder := Node3D.new()
+		holder.position = Vector3(_rng.randf_range(-0.9, 0.9), -0.6, _rng.randf_range(-0.9, 0.9))
+		holder.rotation_degrees = Vector3(_rng.randf_range(-22, 22), _rng.randf_range(0, 360), _rng.randf_range(-22, 22))
+		holder.add_child(sp)
+		root.add_child(holder)
+	return root
+
+# --- Frozen Wastes ---------------------------------------------------------
+func _build_frost_props() -> void:
+	var root := Node3D.new(); root.name = "FrostProps"; add_child(root)
+	var ice := _mat(Color(0.55, 0.8, 1.0), 0.08, 0.2, Color(0.35, 0.65, 1.0), 0.9, 0.82)
+	var ice_dark := _mat(Color(0.35, 0.55, 0.85), 0.1, 0.3, Color(0.2, 0.45, 0.9), 0.5, 0.9)
+	var snow := _mat(Color(0.62, 0.68, 0.78), 1.0)
+	for pos in _ring_positions(12, 3.0, 8.0):
+		if _rng.randf() < 0.6:
+			root.add_child(_cluster(pos, ice if _rng.randf() < 0.6 else ice_dark, _rng.randi_range(3, 6), 2.0, 6.5, 0.35, 0.9))
+			var l := OmniLight3D.new()
+			l.light_color = Color(0.5, 0.8, 1.0); l.light_energy = 1.2; l.omni_range = 6.0
+			l.position = pos + Vector3(0, 1.8, 0)
+			root.add_child(l)
+		## snow drift
+		var drift := MeshInstance3D.new()
+		var sph := SphereMesh.new()
+		sph.radius = 1.0; sph.height = 2.0
+		drift.mesh = sph
+		drift.material_override = snow
+		drift.scale = Vector3(_rng.randf_range(1.5, 3.0), _rng.randf_range(0.35, 0.7), _rng.randf_range(1.2, 2.5))
+		drift.position = pos + Vector3(_rng.randf_range(-1.5, 1.5), -0.75, _rng.randf_range(-1.5, 1.5))
+		root.add_child(drift)
+	## frozen pillar stumps with snow caps
+	for pos in _ring_positions(5, 2.5, 5.0):
+		var p := _make_pillar(_rng.randf_range(1.5, 3.5))
+		p.position = pos + Vector3(0, -0.8, 0)
+		root.add_child(p)
+		var cap := MeshInstance3D.new()
+		var cs := SphereMesh.new(); cs.radius = 0.8; cs.height = 0.6
+		cap.mesh = cs; cap.material_override = snow
+		var top := 0.0
+		for c in p.get_children():
+			if c is MeshInstance3D: top = maxf(top, c.position.y + 0.5)
+		cap.position = pos + Vector3(0, top - 0.75, 0)
+		root.add_child(cap)
+
+# --- Burning Realm ---------------------------------------------------------
+func _lava_material() -> ShaderMaterial:
+	var sh := Shader.new()
+	sh.code = """
+shader_type spatial;
+render_mode unshaded;
+uniform float t_scale = 1.0;
+float h(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
+float n(vec2 p){ vec2 i=floor(p); vec2 f=fract(p); f=f*f*(3.0-2.0*f);
+	return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
+void fragment(){
+	vec2 uv = UV * 6.0;
+	float v = n(uv + vec2(TIME*0.15, TIME*0.05)) * 0.6 + n(uv*2.3 - vec2(TIME*0.1, 0.0)) * 0.4;
+	vec3 hot = vec3(1.0, 0.75, 0.25);
+	vec3 mid = vec3(0.95, 0.28, 0.04);
+	vec3 crust = vec3(0.18, 0.04, 0.02);
+	vec3 c = mix(crust, mid, smoothstep(0.35, 0.6, v));
+	c = mix(c, hot, smoothstep(0.7, 0.9, v));
+	ALBEDO = c * 1.6;
+}
+"""
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	return m
+
+func _build_inferno_props() -> void:
+	var root := Node3D.new(); root.name = "InfernoProps"; add_child(root)
+	var obsidian := _mat(Color(0.06, 0.04, 0.05), 0.15, 0.4)
+	var lava := _lava_material()
+	## lava pools sunk into the ground around the arena
+	for pos in _ring_positions(9, 3.0, 9.0, false):
+		if pos.z > _center.z + _extent.y + 1.0 and abs(pos.x - _center.x) < _extent.x:
+			continue
+		var pool := MeshInstance3D.new()
+		var pm := PlaneMesh.new(); pm.size = Vector2(_rng.randf_range(3.0, 6.0), _rng.randf_range(2.5, 5.0))
+		pool.mesh = pm
+		pool.material_override = lava
+		pool.position = pos + Vector3(0, -0.8, 0)
+		pool.rotation_degrees.y = _rng.randf_range(0, 180)
+		pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(pool)
+		var l := OmniLight3D.new()
+		l.light_color = Color(1.0, 0.45, 0.15); l.light_energy = 2.2; l.omni_range = 7.0
+		l.position = pos + Vector3(0, 0.4, 0)
+		root.add_child(l)
+		_torches.append(l); _torch_base.append(l.light_energy)
+	## obsidian spikes
+	for pos in _ring_positions(14, 2.5, 8.0):
+		root.add_child(_cluster(pos, obsidian, _rng.randi_range(2, 5), 1.5, 5.5, 0.4, 1.0, 5))
+	## rising heat embers from the pools are handled by the ambient "embers" particles
+
+# --- Plague Marsh ----------------------------------------------------------
+func _swamp_material() -> ShaderMaterial:
+	var sh := Shader.new()
+	sh.code = """
+shader_type spatial;
+render_mode specular_schlick_ggx;
+void fragment(){
+	vec2 uv = UV * 10.0;
+	float r = sin(uv.x*3.0 + TIME*0.8) * 0.5 + sin(uv.y*2.6 - TIME*0.6) * 0.5;
+	ALBEDO = vec3(0.07, 0.12, 0.05) + vec3(0.03, 0.06, 0.02) * r;
+	ROUGHNESS = 0.15;
+	METALLIC = 0.2;
+	EMISSION = vec3(0.015, 0.04, 0.01) * (0.6 + 0.4 * r);
+}
+"""
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	return m
+
+func _make_dead_tree(h: float) -> Node3D:
+	var n := Node3D.new()
+	var bark := _mat(Color(0.12, 0.1, 0.08), 1.0)
+	var trunk := MeshInstance3D.new()
+	var c := CylinderMesh.new(); c.top_radius = 0.12; c.bottom_radius = 0.35; c.height = h; c.radial_segments = 6
+	trunk.mesh = c; trunk.material_override = bark; trunk.position.y = h * 0.5
+	n.add_child(trunk)
+	for k in _rng.randi_range(3, 5):
+		var b := MeshInstance3D.new()
+		var bc := CylinderMesh.new(); bc.top_radius = 0.02; bc.bottom_radius = 0.1; bc.height = _rng.randf_range(1.0, 2.2); bc.radial_segments = 5
+		b.mesh = bc; b.material_override = bark
+		var holder := Node3D.new()
+		holder.position.y = h * _rng.randf_range(0.5, 0.95)
+		holder.rotation_degrees = Vector3(_rng.randf_range(35, 70), _rng.randf_range(0, 360), 0)
+		b.position.y = bc.height * 0.5
+		holder.add_child(b)
+		n.add_child(holder)
+	return n
+
+func _make_mushroom(h: float) -> Node3D:
+	var n := Node3D.new()
+	var stem := MeshInstance3D.new()
+	var c := CylinderMesh.new(); c.top_radius = 0.12 * h; c.bottom_radius = 0.18 * h; c.height = h; c.radial_segments = 8
+	stem.mesh = c; stem.material_override = _mat(Color(0.75, 0.72, 0.6), 0.9); stem.position.y = h * 0.5
+	n.add_child(stem)
+	var cap := MeshInstance3D.new()
+	var s := SphereMesh.new(); s.radius = 0.55 * h; s.height = 0.5 * h; s.is_hemisphere = true
+	cap.mesh = s
+	cap.material_override = _mat(Color(0.22, 0.38, 0.14), 0.6, 0.0, Color(0.4, 0.9, 0.25), 0.45)
+	cap.position.y = h
+	n.add_child(cap)
+	var l := OmniLight3D.new()
+	l.light_color = Color(0.5, 1.0, 0.35); l.light_energy = 0.5 * h; l.omni_range = 2.0 + h
+	l.position.y = h + 0.3
+	n.add_child(l)
+	return n
+
+func _build_plague_props() -> void:
+	var root := Node3D.new(); root.name = "PlagueProps"; add_child(root)
+	var water := MeshInstance3D.new()
+	var wm := PlaneMesh.new(); wm.size = Vector2(160, 160)
+	water.mesh = wm
+	water.material_override = _swamp_material()
+	water.position = _center + Vector3(0, -0.62, 0)
+	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(water)
+	for pos in _ring_positions(9, 3.5, 9.0):
+		var t := _make_dead_tree(_rng.randf_range(3.5, 7.0))
+		t.position = pos + Vector3(0, -0.7, 0)
+		t.rotation_degrees = Vector3(_rng.randf_range(-6, 6), _rng.randf_range(0, 360), _rng.randf_range(-6, 6))
+		root.add_child(t)
+	for pos in _ring_positions(14, 1.5, 6.0, false):
+		if pos.z > _center.z + _extent.y and abs(pos.x - _center.x) < _extent.x * 0.8:
+			continue
+		var m := _make_mushroom(_rng.randf_range(0.5, 1.6))
+		m.position = pos + Vector3(0, -0.6, 0)
+		root.add_child(m)
+
+# --- The Void --------------------------------------------------------------
+func _build_void_world() -> void:
+	## Arena floats in an endless starfield; broken islands drift around it.
+	var bs := get_parent()
+	if bs and bs.has_node("SpaceBackground"):
+		var sb: Node3D = bs.get_node("SpaceBackground")
+		sb.visible = true
+		sb.position.y = -14.0
+	var root := Node3D.new(); root.name = "VoidProps"; add_child(root)
+	var rock := _mat(Color(0.16, 0.13, 0.2), 0.9)
+	var crystal := _mat(Color(0.7, 0.4, 1.0), 0.1, 0.3, Color(0.65, 0.3, 1.0), 1.6, 0.85)
+	## underside of the arena: a rocky root hanging into the void
+	var under := _cluster(_center + Vector3(0, -1.6, 0), rock, 7, 3.0, 7.0, 1.5, 3.0, 7)
+	under.rotation_degrees.x = 180
+	root.add_child(under)
+	for pos in _ring_positions(10, 4.0, 14.0):
+		var isle := Node3D.new()
+		isle.position = pos + Vector3(0, _rng.randf_range(-4.0, 2.5), 0)
+		var base := MeshInstance3D.new()
+		var b := BoxMesh.new(); b.size = Vector3(_rng.randf_range(1.5, 3.5), 0.7, _rng.randf_range(1.5, 3.0))
+		base.mesh = b; base.material_override = _tile_material(RING_TILES[_rng.randi() % RING_TILES.size()], Color(0.45, 0.4, 0.55))
+		isle.add_child(base)
+		var hang := _cluster(Vector3(0, 0.1, 0), rock, 3, 1.0, 3.0, 0.6, 1.2, 6)
+		hang.rotation_degrees.x = 180
+		isle.add_child(hang)
+		if _rng.randf() < 0.6:
+			isle.add_child(_cluster(Vector3(0, 0.9, 0), crystal, _rng.randi_range(2, 4), 0.8, 2.4, 0.2, 0.45))
+		root.add_child(isle)
+		_floaters.append(isle)
+		_floater_base.append(isle.position.y)
+		var l := OmniLight3D.new()
+		l.light_color = Color(0.7, 0.4, 1.0); l.light_energy = 1.0; l.omni_range = 5.0
+		l.position = Vector3(0, 1.5, 0)
+		isle.add_child(l)
+
+var _floaters: Array[Node3D] = []
+var _floater_base: Array[float] = []
+
+func _physics_process(_d: float) -> void:
+	for i in _floaters.size():
+		if is_instance_valid(_floaters[i]):
+			_floaters[i].position.y = _floater_base[i] + sin(_time * 0.6 + i * 1.3) * 0.35
+			_floaters[i].rotation.y += 0.002 * (1 if i % 2 == 0 else -1)

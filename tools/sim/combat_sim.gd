@@ -41,6 +41,8 @@ var _combat_won := false
 var _played := 0
 var _moves := 0
 var _dmg_taken := 0
+var _need_block := 0
+var smart := true ## block against telegraphed damage first
 
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
@@ -53,6 +55,7 @@ func _ready() -> void:
 			"n": count = int(kv[1])
 			"seed": seed_base = int(kv[1])
 			"dirs": dirs = Array(kv[1].split(","))
+			"smart": smart = kv[1] != "0"
 	_rng.seed = seed_base
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://session.lock"))
 	_out = FileAccess.open(out_path, FileAccess.WRITE)
@@ -222,8 +225,28 @@ func _nearest_enemy(bs) -> Unit:
 			if d < bd: bd = d; best = e
 	return best
 
+func _incoming_damage(bs) -> int:
+	## Sum of telegraphed attack numbers from enemies that can reach the player this round.
+	var p: Unit = bs._player_unit_node
+	if not is_instance_valid(p): return 0
+	var total := 0
+	for e in bs._enemy_units:
+		if not is_instance_valid(e) or e.current_health <= 0: continue
+		var reach: int = int(e.unit_data.movement_range) + int(e.unit_data.attack_range) + 1
+		if bs.battle_grid_instance.get_distance(p.grid_position, e.grid_position) > reach and int(e.unit_data.attack_range) <= 1:
+			continue
+		for it in e.current_intents:
+			var st := String(it.get("short_text", ""))
+			if st.is_valid_int(): total += int(st)
+	return total
+
 func _card_priority(card: CardData) -> int:
 	var p := 0
+	var blocks := false
+	for e in card.effects:
+		if e != null and e.effect_type == CardEffectData.EffectType.GAIN_BLOCK: blocks = true
+	if smart and _need_block > 0 and blocks:
+		p += 100
 	for e in card.effects:
 		if e == null: continue
 		match e.effect_type:
@@ -297,6 +320,9 @@ func _play_turn(bs, anomalies: Array) -> void:
 	var actions := 0
 	var moved := false
 	while actions < 14 and not _combat_over and is_instance_valid(bs) and bs._current_battle_state == bs.BattleState.PLAYER_TURN:
+		_need_block = 0
+		if smart and is_instance_valid(bs._player_unit_node):
+			_need_block = _incoming_damage(bs) - int(bs._player_unit_node.current_block)
 		var played: bool = await _try_play_one(bs, anomalies)
 		if played:
 			actions += 1
