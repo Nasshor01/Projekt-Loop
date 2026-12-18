@@ -98,7 +98,7 @@ theme_override_colors/font_color = Color(0.9, 0.84, 0.68, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 3
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 20
+theme_override_font_sizes/font_size = 23
 text = "Útok 7 · Pohyb 1 · Dosah 1"
 autowrap_mode = 3
 
@@ -108,7 +108,7 @@ visible = false
 layout_mode = 2
 theme_override_colors/font_color = Color(0.72, 0.76, 0.84, 1)
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 16
+theme_override_font_sizes/font_size = 21
 text = "Třída"
 
 [node name="WhoHeader" type="Label" parent="MarginContainer/ScrollContainer/ContentRoot"]
@@ -116,7 +116,7 @@ unique_name_in_owner = true
 visible = false
 layout_mode = 2
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 16
+theme_override_font_sizes/font_size = 21
 text = "KDO"
 
 [node name="WhoDescription" type="Label" parent="MarginContainer/ScrollContainer/ContentRoot"]
@@ -125,7 +125,7 @@ visible = false
 layout_mode = 2
 theme_override_colors/font_color = Color(0.82, 0.84, 0.9, 1)
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 16
+theme_override_font_sizes/font_size = 21
 autowrap_mode = 3
 
 [node name="VitalsRow" type="HBoxContainer" parent="MarginContainer/ScrollContainer/ContentRoot"]
@@ -143,7 +143,7 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.45, 0.45, 1)
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 20
+theme_override_font_sizes/font_size = 23
 text = "HP: 0/0"
 
 [node name="AttackSlot" type="HBoxContainer" parent="MarginContainer/ScrollContainer/ContentRoot/VitalsRow"]
@@ -156,7 +156,7 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.78, 0.45, 1)
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 20
+theme_override_font_sizes/font_size = 23
 text = "ATK 0"
 
 [node name="BlockSlot" type="HBoxContainer" parent="MarginContainer/ScrollContainer/ContentRoot/VitalsRow"]
@@ -169,7 +169,7 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.55, 0.85, 1, 1)
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 20
+theme_override_font_sizes/font_size = 23
 text = "Blok: 0"
 
 [node name="EnergySlot" type="HBoxContainer" parent="MarginContainer/ScrollContainer/ContentRoot/VitalsRow"]
@@ -182,7 +182,7 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.55, 0.9, 1, 1)
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 20
+theme_override_font_sizes/font_size = 23
 text = "Energie: 0"
 
 [node name="HeaderRule" type="HSeparator" parent="MarginContainer/ScrollContainer/ContentRoot"]
@@ -212,7 +212,7 @@ theme_override_colors/font_color = Color(0.95, 0.78, 0.42, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 3
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 18
+theme_override_font_sizes/font_size = 22
 text = "TEĎ"
 
 [node name="IntentList" type="VBoxContainer" parent="MarginContainer/ScrollContainer/ContentRoot/EnemySection/IntentBox/IntentVBox"]
@@ -237,7 +237,7 @@ visible = false
 layout_mode = 2
 theme_override_colors/font_color = Color(0.86, 0.84, 0.78, 1)
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 16
+theme_override_font_sizes/font_size = 21
 autowrap_mode = 3
 
 [node name="AlertsSection" type="VBoxContainer" parent="MarginContainer/ScrollContainer/ContentRoot/EnemySection/IntentBox/IntentVBox"]
@@ -251,7 +251,7 @@ unique_name_in_owner = true
 visible = false
 layout_mode = 2
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 15
+theme_override_font_sizes/font_size = 21
 text = "ALERTS"
 
 [node name="AlertsFlow" type="VBoxContainer" parent="MarginContainer/ScrollContainer/ContentRoot/EnemySection/IntentBox/IntentVBox/AlertsSection"]
@@ -277,7 +277,7 @@ theme_override_colors/font_color = Color(0.78, 0.8, 0.86, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 3
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 18
+theme_override_font_sizes/font_size = 22
 text = "UMÍ"
 
 [node name="PassivesFlow" type="VBoxContainer" parent="MarginContainer/ScrollContainer/ContentRoot/EnemySection/PassivesSection"]
@@ -304,7 +304,7 @@ theme_override_colors/font_color = Color(0.78, 0.8, 0.86, 1)
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
 theme_override_constants/outline_size = 3
 theme_override_fonts/font = ExtResource("2_font")
-theme_override_font_sizes/font_size = 18
+theme_override_font_sizes/font_size = 22
 text = "STAVY"
 
 [node name="StatusEffectsList" type="VBoxContainer" parent="MarginContainer/ScrollContainer/ContentRoot/StatusSection"]
