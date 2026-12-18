@@ -32,7 +32,10 @@ var _time := 0.0
 var _center := Vector3.ZERO
 var _extent := Vector2(10, 8)
 
+var _theme: Dictionary = {}
+
 func setup(grid: Node3D, camera: Camera3D) -> void:
+	_theme = LoopThemes.current()
 	_grid = grid
 	_camera = camera
 	_rng.seed = 7331 ## stable look; must not consume the battle's global RNG
@@ -72,9 +75,9 @@ func _hide_space_background() -> void:
 func _build_environment() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.035, 0.03, 0.045)
+	env.background_color = _theme.bg
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.42, 0.45, 0.62)
+	env.ambient_light_color = _theme.ambient
 	env.ambient_light_energy = 0.55
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.tonemap_exposure = 1.05
@@ -85,7 +88,7 @@ func _build_environment() -> void:
 	env.glow_hdr_threshold = 1.25
 	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.09, 0.07, 0.11)
+	env.fog_light_color = _theme.fog
 	env.fog_density = 0.018
 	env.fog_sky_affect = 0.0
 	env.adjustment_enabled = true
@@ -104,7 +107,7 @@ func _build_lights() -> void:
 		add_child(key)
 	## Warm low key light from the back-left: long soft shadows toward the camera.
 	key.rotation_degrees = Vector3(-42, -35, 0)
-	key.light_color = Color(1.0, 0.82, 0.62)
+	key.light_color = _theme.key
 	key.light_energy = 1.25
 	key.shadow_enabled = true
 	key.shadow_blur = 1.6
@@ -113,7 +116,7 @@ func _build_lights() -> void:
 	var fill := DirectionalLight3D.new()
 	fill.name = "FillLight"
 	fill.rotation_degrees = Vector3(-30, 150, 0)
-	fill.light_color = Color(0.45, 0.55, 1.0)
+	fill.light_color = _theme.fill
 	fill.light_energy = 0.35
 	fill.shadow_enabled = false
 	add_child(fill)
@@ -125,7 +128,7 @@ func _build_ground() -> void:
 	noise.fractal_octaves = 5
 	var ramp := Gradient.new()
 	ramp.set_color(0, Color(0.035, 0.03, 0.035))
-	ramp.set_color(1, Color(0.16, 0.13, 0.12))
+	ramp.set_color(1, Color(0.16, 0.13, 0.12).lerp(_theme.get("ambient", Color.WHITE) * 0.3, 0.35))
 	ramp.add_point(0.55, Color(0.09, 0.075, 0.07))
 	var tex := NoiseTexture2D.new()
 	tex.noise = noise
@@ -264,7 +267,7 @@ func _make_pillar(height: float) -> Node3D:
 
 func _add_torch(parent: Node3D, pos: Vector3, brazier: bool = false) -> void:
 	var light := OmniLight3D.new()
-	light.light_color = Color(1.0, 0.58, 0.25)
+	light.light_color = _theme.torch
 	light.light_energy = 2.6 if brazier else 2.0
 	light.omni_range = 9.0 if brazier else 7.5
 	light.omni_attenuation = 1.4
@@ -311,9 +314,10 @@ func _make_fire(pos: Vector3, size: float) -> CPUParticles3D:
 	curve.add_point(Vector2(0, 1)); curve.add_point(Vector2(1, 0))
 	p.scale_amount_curve = curve
 	var grad := Gradient.new()
-	grad.set_color(0, Color(1.0, 0.78, 0.35, 0.9))
-	grad.set_color(1, Color(0.5, 0.06, 0.01, 0))
-	grad.add_point(0.35, Color(0.95, 0.42, 0.08, 0.75))
+	var tc: Color = _theme.get("torch", Color(1.0, 0.58, 0.25))
+	grad.set_color(0, tc.lightened(0.45))
+	grad.set_color(1, Color(tc.r * 0.5, tc.g * 0.1, tc.b * 0.1, 0))
+	grad.add_point(0.35, Color(tc.r, tc.g, tc.b, 0.75))
 	p.color_ramp = grad
 	var quad := QuadMesh.new()
 	quad.size = Vector2(0.4, 0.55)
@@ -342,8 +346,11 @@ func _soft_dot_texture() -> Texture2D:
 	return t
 
 func _build_dust() -> void:
+	## Ambient particles by loop theme: dust (ruins), snow, embers, spores, void motes.
+	var kind := String(_theme.get("particles", "dust"))
+	var col: Color = _theme.get("particle_color", Color(1.0, 0.75, 0.45))
 	var p := CPUParticles3D.new()
-	p.name = "Dust"
+	p.name = "Ambient_" + kind
 	p.position = _center + Vector3(0, 2.5, 0)
 	p.amount = 70
 	p.lifetime = 9.0
@@ -357,18 +364,41 @@ func _build_dust() -> void:
 	p.initial_velocity_max = 0.25
 	p.scale_amount_min = 0.6
 	p.scale_amount_max = 1.0
+	var size := 0.09
+	var peak := 0.35
+	match kind:
+		"snow":
+			p.amount = 260; p.lifetime = 6.0; p.preprocess = 6.0
+			p.position = _center + Vector3(0, 7.0, 0)
+			p.emission_box_extents = Vector3(_extent.x + 10, 1.0, _extent.y + 10)
+			p.direction = Vector3(0.25, -1, 0.1); p.spread = 12.0
+			p.gravity = Vector3(0.3, -0.6, 0); p.initial_velocity_min = 0.6; p.initial_velocity_max = 1.2
+			size = 0.11; peak = 0.8
+		"embers":
+			p.amount = 140; p.lifetime = 5.0; p.preprocess = 5.0
+			p.position = _center + Vector3(0, 0.3, 0)
+			p.direction = Vector3(0, 1, 0); p.spread = 25.0
+			p.gravity = Vector3(0.2, 0.5, 0); p.initial_velocity_min = 0.4; p.initial_velocity_max = 1.2
+			size = 0.08; peak = 0.9
+		"spores":
+			p.amount = 110; p.lifetime = 10.0; p.preprocess = 10.0
+			p.gravity = Vector3(0.02, 0.05, 0.02); size = 0.12; peak = 0.5
+		"void":
+			p.amount = 90; p.lifetime = 7.0; p.preprocess = 7.0
+			p.direction = Vector3(0, -1, 0); p.gravity = Vector3(0, -0.1, 0)
+			size = 0.1; peak = 0.6
 	var grad := Gradient.new()
-	grad.set_color(0, Color(1.0, 0.8, 0.5, 0))
-	grad.set_color(1, Color(1.0, 0.8, 0.5, 0))
-	grad.add_point(0.3, Color(1.0, 0.75, 0.45, 0.35))
-	grad.add_point(0.7, Color(0.7, 0.7, 1.0, 0.22))
+	grad.set_color(0, Color(col.r, col.g, col.b, 0))
+	grad.set_color(1, Color(col.r, col.g, col.b, 0))
+	grad.add_point(0.3, Color(col.r, col.g, col.b, peak))
+	grad.add_point(0.7, Color(col.r, col.g, col.b, peak * 0.6))
 	p.color_ramp = grad
 	var quad := QuadMesh.new()
-	quad.size = Vector2(0.09, 0.09)
+	quad.size = Vector2(size, size)
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD if kind != "snow" else BaseMaterial3D.BLEND_MODE_MIX
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	m.vertex_color_use_as_albedo = true
 	m.albedo_texture = _soft_dot_texture()

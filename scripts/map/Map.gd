@@ -104,6 +104,7 @@ func _ready():
 	_update_ui_texts()
 	initialize_map()
 	_setup_legend()
+	_apply_loop_theme()
 
 func _apply_seed_controls_visibility():
 	var show_seed_controls = OS.is_debug_build()
@@ -924,3 +925,50 @@ func _fit_legend_panel() -> void:
 	legend_container.position = Vector2(10.0, 8.0)
 	legend_container.size = Vector2(panel_width - 20.0, content_height - 16.0)
 	legend_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+## NG+ loops are themed worlds: tint the map and announce the loop's modifier.
+func _apply_loop_theme() -> void:
+	var theme := LoopThemes.current()
+	var bg := get_node_or_null("BgLayer/Background") as CanvasItem
+	if bg:
+		bg.modulate = theme.get("map_tint", Color.WHITE)
+	if PlayerData.loop_level <= 0 or not PlayerData.path_taken.is_empty():
+		return
+	var layer := CanvasLayer.new()
+	layer.layer = 20
+	add_child(layer)
+	var box := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.03, 0.03, 0.06, 0.88)
+	sb.border_color = Color(theme.get("particle_color", Color.WHITE))
+	sb.set_border_width_all(3)
+	sb.set_corner_radius_all(8)
+	sb.content_margin_left = 48; sb.content_margin_right = 48
+	sb.content_margin_top = 22; sb.content_margin_bottom = 22
+	box.add_theme_stylebox_override("panel", sb)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 6)
+	box.add_child(vb)
+	var t := Label.new()
+	t.text = TranslationHelper.tr_format("loop.banner", {"n": PlayerData.loop_level, "name": tr(theme.name)})
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	t.add_theme_font_override("font", load("res://art/fonts/ui_title.tres"))
+	t.add_theme_font_size_override("font_size", 54)
+	t.add_theme_color_override("font_color", Color(theme.get("particle_color", Color.WHITE)).lightened(0.3))
+	vb.add_child(t)
+	var d := Label.new()
+	d.text = tr(theme.desc)
+	d.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	d.add_theme_font_size_override("font_size", 30)
+	vb.add_child(d)
+	layer.add_child(box)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	await get_tree().process_frame
+	box.position = Vector2((1920 - box.size.x) * 0.5, 380)
+	box.modulate.a = 0.0
+	var tw := create_tween()
+	tw.tween_property(box, "modulate:a", 1.0, 0.5)
+	tw.tween_interval(3.5)
+	tw.tween_property(box, "modulate:a", 0.0, 0.8)
+	tw.tween_callback(layer.queue_free)

@@ -244,7 +244,8 @@ func _exit_tree() -> void:
 func _apply_ng_plus_scaling():
 	"""Aplikuje NG+ scaling na enemy jednotky - nejen čísla, ale i mechaniky."""
 	var loop = PlayerData.loop_level
-	var stat_multiplier = 1.0 + (loop * 0.3)
+	## +20 %/loop (was +30 %): each loop now also has a themed modifier (LoopThemes).
+	var stat_multiplier = 1.0 + (loop * 0.2)
 	
 	# Základní stat scaling (HP, damage)
 	unit_data.max_health = int(unit_data.max_health * stat_multiplier)
@@ -267,6 +268,8 @@ func _apply_ng_plus_scaling():
 		# ale zvýšíme útok o dalších 10% za každý loop nad 3)
 		var extra_loop_bonus = (loop - 3) * 0.1
 		unit_data.attack_damage = int(unit_data.attack_damage * (1.0 + extra_loop_bonus))
+	# Themed loop modifier last, so generic NG+ block above doesn't overwrite it.
+	LoopThemes.apply_spawn_modifier(self)
 
 func _process(_delta: float) -> void:
 	if _web_ui_throttle and Engine.get_process_frames() % 3 != 0:
@@ -317,7 +320,9 @@ func attack(target: Node, extra_additive: int = 0, damage_type: int = 0, _is_hol
 		await play_attack_motion(target as Node3D)
 	if not is_instance_valid(target):
 		return
-	await target.take_damage(damage, true)
+	var landed = await target.take_damage(damage, true)
+	if landed and PlayerData.loop_level > 0 and unit_data and unit_data.faction == UnitData.Faction.ENEMY:
+		LoopThemes.apply_on_hit_modifier(self, target)
 
 ## Returns false if the hit was dodged (no HP/block change). Dodge only applies to attack hits
 ## (allow_dodge=true); DoT / terrain / forced damage should pass allow_dodge=false.

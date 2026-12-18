@@ -35,17 +35,11 @@ unit_data = ExtResource("3_8dp5v")
 grid_position = Vector2i(7, 4)
 metadata/_custom_type_script = "uid://tp0lo3xqiiqb"
 
-[sub_resource type="Resource" id="Resource_n5rls"]
-script = ExtResource("1_3ppqm")
-unit_data = ExtResource("3_8dp5v")
-grid_position = Vector2i(7, 5)
-metadata/_custom_type_script = "uid://tp0lo3xqiiqb"
-
 [resource]
 script = ExtResource("3_dlu8r")
 encounter_type = 1
 xp_reward = 50
-enemies = Array[ExtResource("1_3ppqm")]([SubResource("Resource_yodov"), SubResource("Resource_3ppqm"), SubResource("Resource_8dp5v"), SubResource("Resource_dlu8r"), SubResource("Resource_xsouq"), SubResource("Resource_n5rls")])
+enemies = Array[ExtResource("1_3ppqm")]([SubResource("Resource_yodov"), SubResource("Resource_3ppqm"), SubResource("Resource_8dp5v"), SubResource("Resource_dlu8r"), SubResource("Resource_xsouq")])
 metadata/_custom_type_script = "uid://dq86v2djx6q1m"
 encounter_id = "skeleton_army"
 display_name = "encounter.skeleton_army"
