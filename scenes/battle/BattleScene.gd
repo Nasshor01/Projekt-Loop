@@ -1645,6 +1645,8 @@ func _on_unit_died(unit_node: Unit):
 	# Animace zmizení pro 3D (Scale místo Modulate)
 	# Nepřátelé pomaleji — ať je vidět smrt z pasti / poslední hit
 	var death_dur := 0.95 if unit_node.unit_data and unit_node.unit_data.faction == UnitData.Faction.ENEMY else 0.5
+	if unit_node.has_method("play_death_fx"):
+		unit_node.play_death_fx()
 	var tween = create_tween()
 	tween.tween_property(unit_node, "scale", Vector3.ZERO, death_dur).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 	
@@ -1997,6 +1999,9 @@ func try_play_card(card: CardData, initial_target: Node3D, target_cell: Vector2i
 
 	_is_action_processing = true
 	var card_played_successfully = false
+	# Attack cards: the hero lunges at the target (visual only).
+	if is_instance_valid(_player_unit_node) and initial_target is Unit and initial_target != _player_unit_node and _card_has_enemy_play_target(card):
+		_player_unit_node.play_lunge_toward((initial_target as Unit).global_position)
 	
 	var card_ui_to_remove = _selected_card_ui
 	
@@ -2366,6 +2371,7 @@ func _move_unit_along_path(unit: Unit, path: Array[Vector2i], step_duration: flo
 
 		if has_node("/root/AudioManager"):
 			AudioManager.play_footstep()
+		unit.play_step_hop(step_duration)
 
 		await get_tree().create_timer(step_duration).timeout
 
