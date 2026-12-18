@@ -1,7 +1,7 @@
 [gd_scene load_steps=3 format=3 uid="uid://fprvv5guresv"]
 
 [ext_resource type="Script" uid="uid://bo265fhh25djt" path="res://scenes/ui/ArtifactChoiceUI.gd" id="1_5g2id"]
-[ext_resource type="FontFile" uid="uid://t08shflw41tf" path="res://art/fonts/blrrpixs016.ttf" id="2_cardfont"]
+[ext_resource type="FontVariation" path="res://art/fonts/ui_body.tres" id="2_cardfont"]
 
 [node name="ArtifactChoiceUI" type="PanelContainer"]
 offset_right = 40.0

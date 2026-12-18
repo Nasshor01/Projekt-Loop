@@ -1,7 +1,7 @@
 [gd_scene load_steps=6 format=3 uid="uid://bykx7qci4fkvl"]
 
 [ext_resource type="Script" uid="uid://dlf8mjbbts8fx" path="res://scenes/ui/UnitInfoPanel.gd" id="1_balmg"]
-[ext_resource type="FontFile" uid="uid://bhj8pjkqc1umb" path="res://art/fonts/Ithaca-LVB75.ttf" id="2_font"]
+[ext_resource type="FontVariation" path="res://art/fonts/ui_body.tres" id="2_font"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_card"]
 bg_color = Color(0.07, 0.08, 0.11, 0.97)

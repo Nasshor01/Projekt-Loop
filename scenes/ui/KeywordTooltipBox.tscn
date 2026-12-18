@@ -1,7 +1,7 @@
 [gd_scene load_steps=3 format=3 uid="uid://bq8kwy3m5n7pr"]
 
 [ext_resource type="Script" path="res://scenes/ui/KeywordTooltipBox.gd" id="1_script"]
-[ext_resource type="FontFile" uid="uid://bhj8pjkqc1umb" path="res://art/fonts/Ithaca-LVB75.ttf" id="2_font"]
+[ext_resource type="FontVariation" path="res://art/fonts/ui_body.tres" id="2_font"]
 
 [node name="KeywordTooltipBox" type="HBoxContainer"]
 layout_mode = 2

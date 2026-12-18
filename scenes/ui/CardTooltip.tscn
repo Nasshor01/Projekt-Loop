@@ -1,7 +1,7 @@
 [gd_scene load_steps=5 format=3 uid="uid://dah2k3m4n5p6q"]
 
 [ext_resource type="Script" uid="uid://bb003wuvxrepf" path="res://scenes/ui/CardTooltip.gd" id="1_tooltip"]
-[ext_resource type="FontFile" uid="uid://bhj8pjkqc1umb" path="res://art/fonts/Ithaca-LVB75.ttf" id="2_font"]
+[ext_resource type="FontVariation" path="res://art/fonts/ui_body.tres" id="2_font"]
 [ext_resource type="Script" uid="uid://bm4uu6w8tc7lf" path="res://scenes/ui/KeywordTooltipContainer.gd" id="3_kw_container"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_tooltip"]

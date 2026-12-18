@@ -20,7 +20,7 @@ enum DisplayMode {
 	COMPACT, ## Tiny grid tile
 }
 
-const SCALE_HAND := Vector2(1.0, 1.0)
+const SCALE_HAND := Vector2(1.22, 1.22)
 const SCALE_SHOP := Vector2(1.0, 1.0)
 const SCALE_REWARD := Vector2(1.0, 1.0)
 const SCALE_DECK := Vector2(1.0, 1.0)
@@ -36,33 +36,33 @@ const DESC_DENSE_SHRINK := 0 ## Pixeloid: stay on 9px grid.
 const DESC_VERY_DENSE_SHRINK := 0
 
 ## Hand / reward / deck (240×300 @ 1.0) — Pixeloid Sans @ 16 (~2px under 18).
-const HAND_NAME_FONT := 16
-const HAND_DESC_FONT := 16
-const HAND_COST_FONT := 16
-const HAND_USAGE_FONT := 16
-const HAND_DESC_MIN := 16
-const HAND_NAME_MIN := 16
-const HAND_OUTLINE_NAME := 1
-const HAND_OUTLINE_COST := 1
+const HAND_NAME_FONT := 18
+const HAND_DESC_FONT := 23
+const HAND_COST_FONT := 26
+const HAND_USAGE_FONT := 18
+const HAND_DESC_MIN := 19
+const HAND_NAME_MIN := 14
+const HAND_OUTLINE_NAME := 4
+const HAND_OUTLINE_COST := 5
 const HAND_OUTLINE_DESC := 0 ## dark ink on white panel
 const HAND_OUTLINE_USAGE := 1
-const HAND_LINE_SEP := 2
+const HAND_LINE_SEP := -2
 ## Pixeloid: keep glyph spacing 0 on the 9px grid.
 const NAME_GLYPH_SPACING := 0
 const HAND_GLYPH_SPACING := 0
 
 ## Shop (240×300 @ 1.0) — match hand face metrics.
-const SHOP_NAME_FONT := 16
-const SHOP_DESC_FONT := 16
-const SHOP_COST_FONT := 16
-const SHOP_USAGE_FONT := 16
-const SHOP_DESC_MIN := 16
-const SHOP_NAME_MIN := 16
-const SHOP_OUTLINE_NAME := 1
-const SHOP_OUTLINE_COST := 1
+const SHOP_NAME_FONT := 18
+const SHOP_DESC_FONT := 23
+const SHOP_COST_FONT := 26
+const SHOP_USAGE_FONT := 18
+const SHOP_DESC_MIN := 19
+const SHOP_NAME_MIN := 14
+const SHOP_OUTLINE_NAME := 4
+const SHOP_OUTLINE_COST := 5
 const SHOP_OUTLINE_DESC := 0
 const SHOP_OUTLINE_USAGE := 1
-const SHOP_LINE_SEP := 2
+const SHOP_LINE_SEP := -2
 const SHOP_GLYPH_SPACING := 0
 
 ## Dark body text on white description panel (RichTextLabel outline is flaky).
@@ -73,7 +73,7 @@ const NAME_COLOR_CURSE := Color(1.0, 0.55, 0.55, 1)
 const COST_COLOR_CURSE := Color(1.0, 0.85, 0.85, 1)
 
 ## Compact face only.
-const NAME_FONT_COMPACT := 16
+const NAME_FONT_COMPACT := 20
 const COST_FONT_SIZE := SHOP_COST_FONT ## legacy alias
 const USAGE_FONT_SIZE := SHOP_USAGE_FONT
 const DESC_FONT_MIN := SHOP_DESC_MIN
@@ -99,7 +99,8 @@ const COST_COLOR := Color(1.0, 0.95, 0.75, 1.0)
 const USAGE_COLOR := Color(0.45, 0.28, 0.05, 1.0)
 const PATH_SEAL_BADGE := "res://art/icons/artifact_fx/seal_badge.png"
 const PATH_RETAIN_BADGE := "res://art/icons/artifact_fx/retain_badge.png"
-const PATH_CARD_FONT := "res://art/fonts/PixeloidSans.ttf"
+const PATH_CARD_FONT := "res://art/fonts/ui_strong.tres"
+const PATH_CARD_TITLE_FONT := "res://art/fonts/ui_title.tres"
 static var _frame_texture_cache: Dictionary = {}
 static var _badge_texture_cache: Dictionary = {}
 static var _card_font_spaced: Font = null
@@ -341,7 +342,7 @@ func _glyph_spacing() -> int:
 	return HAND_GLYPH_SPACING if _is_hand_face() else SHOP_GLYPH_SPACING
 
 func _get_card_font_spaced() -> Font:
-	## Body / cost / usage — plain Ithaca (same as tooltip).
+	## Body / cost / usage — Alegreya Sans Bold.
 	if _card_font_spaced != null and _card_font_path_cached == PATH_CARD_FONT:
 		return _card_font_spaced
 	var base := load(PATH_CARD_FONT) as Font
@@ -353,19 +354,11 @@ func _get_card_font_spaced() -> Font:
 	return _card_font_spaced
 
 func _get_card_font_name() -> Font:
-	## Titles only — positive glyph spacing = letters farther apart.
-	## Rebuild each apply so Inspector/hot-reload picks up NAME_GLYPH_SPACING changes.
-	var base := _get_card_font_spaced()
-	if base == null:
-		return null
-	if _card_font_name != null and _card_font_path_cached == PATH_CARD_FONT:
-		if _card_font_name is FontVariation:
-			(_card_font_name as FontVariation).set_spacing(TextServer.SPACING_GLYPH, NAME_GLYPH_SPACING)
-			return _card_font_name
-	var fv := FontVariation.new()
-	fv.base_font = base
-	fv.set_spacing(TextServer.SPACING_GLYPH, NAME_GLYPH_SPACING)
-	_card_font_name = fv
+	## Titles — Cinzel (fantasy caps), readable at card-banner size.
+	if _card_font_name == null:
+		_card_font_name = load(PATH_CARD_TITLE_FONT) as Font
+	if _card_font_name == null:
+		return _get_card_font_spaced()
 	return _card_font_name
 
 func _apply_card_font_to_labels() -> void:
@@ -752,8 +745,13 @@ func update_display():
 	var desc := _pack_face_description(card_data.get_display_description(icon_px), max_lines)
 	_set_description_text(desc, font_size)
 
-	if artwork_texture_rect and artwork_texture_rect.visible and card_data.artwork:
-		artwork_texture_rect.texture = card_data.artwork
+	if artwork_texture_rect and artwork_texture_rect.visible:
+		if card_data.artwork:
+			artwork_texture_rect.material = null
+			artwork_texture_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			artwork_texture_rect.texture = card_data.artwork
+		else:
+			_apply_procedural_art()
 
 	if _usage_label and display_mode != DisplayMode.COMPACT:
 		if card_data.max_uses_before_removal > 0:
@@ -995,3 +993,102 @@ func set_playability_visual(playable: bool, reason: String = "") -> void:
 
 func _apply_playability_modulate() -> void:
 	modulate = Color(_playability_tint, 0.8 if is_dragging else 1.0)
+
+
+# ---------------------------------------------------------------------------
+# Procedural card illustration (used until a card gets real artwork).
+# Palette + icon are chosen from the card's first meaningful effect.
+# ---------------------------------------------------------------------------
+const PROC_ART_SHADER := preload("res://art/shaders/card_procedural_art.gdshader")
+const _PROC_ICON_DIR := "res://art/icons/status/"
+static var _proc_white_tex: Texture2D = null
+
+## [sky, glow, icon file, holy rays]
+const _PROC_THEMES := {
+	"attack": [Color(0.32, 0.06, 0.05), Color(1.0, 0.45, 0.18), "attack.png", false],
+	"heavy": [Color(0.30, 0.04, 0.06), Color(1.0, 0.30, 0.12), "Attack_Heavy.png", false],
+	"multi": [Color(0.28, 0.07, 0.04), Color(1.0, 0.55, 0.15), "Attack_Multi.png", false],
+	"holy": [Color(0.30, 0.22, 0.06), Color(1.0, 0.88, 0.45), "holy_damage.png", true],
+	"block": [Color(0.07, 0.14, 0.30), Color(0.45, 0.75, 1.0), "block.png", false],
+	"heal": [Color(0.05, 0.22, 0.12), Color(0.55, 1.0, 0.55), "Heal.png", true],
+	"draw": [Color(0.15, 0.07, 0.28), Color(0.80, 0.55, 1.0), "Aim.png", false],
+	"energy": [Color(0.10, 0.10, 0.30), Color(0.55, 0.85, 1.0), "Speed_up.png", false],
+	"move": [Color(0.05, 0.20, 0.22), Color(0.45, 1.0, 0.90), "move.png", false],
+	"force": [Color(0.28, 0.14, 0.04), Color(1.0, 0.70, 0.25), "Rage_rush.png", false],
+	"terrain": [Color(0.18, 0.13, 0.07), Color(0.95, 0.70, 0.40), "Forge.png", false],
+	"buff": [Color(0.26, 0.10, 0.04), Color(1.0, 0.62, 0.30), "Strenght.png", false],
+	"debuff": [Color(0.16, 0.05, 0.20), Color(0.85, 0.40, 1.0), "Vulnerable.png", false],
+	"curse": [Color(0.12, 0.02, 0.04), Color(0.75, 0.10, 0.20), "Insta_Death.png", false],
+}
+const _PROC_STATUS_ICONS := {
+	"strength": "Strenght.png", "vulnerable": "Vulnerable.png", "weak": "Weakness.png",
+	"weakness": "Weakness.png", "thorns": "Thorns.png", "poison": "Poison.png",
+	"bleed": "Bleed.png", "stun": "Stunned.png", "stunned": "Stunned.png", "slow": "Slow_Down.png",
+	"regeneration": "Regeneration.png", "freeze": "Freeze.png", "disarm": "Disarm.png",
+}
+
+func _proc_theme_key() -> Array:
+	## Returns [theme_key, icon_override_or_empty]
+	if card_data.card_id.begins_with("curse") or "curse" in card_data.resource_path:
+		return ["curse", ""]
+	for e in card_data.effects:
+		if e == null:
+			continue
+		match e.effect_type:
+			CardEffectData.EffectType.DEAL_DAMAGE, CardEffectData.EffectType.DEAL_DAMAGE_FROM_BLOCK, CardEffectData.EffectType.DEAL_DOUBLE_DAMAGE_FROM_BLOCK:
+				if e.damage_type == CardEffectData.DamageType.HOLY:
+					return ["holy", ""]
+				if e.area_of_effect_type != CardEffectData.AreaOfEffectType.SINGLE_TARGET or e.target_type == CardEffectData.TargetType.ALL_ENEMY_UNITS:
+					return ["multi", ""]
+				return ["heavy" if e.value >= 10 else "attack", ""]
+			CardEffectData.EffectType.GAIN_BLOCK:
+				return ["block", ""]
+			CardEffectData.EffectType.HEAL_UNIT, CardEffectData.EffectType.HEAL_TO_FULL:
+				return ["heal", ""]
+			CardEffectData.EffectType.DRAW_CARDS:
+				return ["draw", ""]
+			CardEffectData.EffectType.GAIN_ENERGY:
+				return ["energy", ""]
+			CardEffectData.EffectType.GAIN_EXTRA_MOVE, CardEffectData.EffectType.MODIFY_INITIATIVE_NEXT_ROUND:
+				return ["move", ""]
+			CardEffectData.EffectType.PUSH, CardEffectData.EffectType.PULL, CardEffectData.EffectType.TAUNT:
+				return ["force", ""]
+			CardEffectData.EffectType.PLACE_TERRAIN:
+				return ["terrain", ""]
+			CardEffectData.EffectType.APPLY_STATUS:
+				var sid: String = String(e.string_value).to_lower()
+				var icon: String = ""
+				for k in _PROC_STATUS_ICONS:
+					if sid.contains(k):
+						icon = _PROC_STATUS_ICONS[k]
+						break
+				var hostile := e.target_type in [CardEffectData.TargetType.SELECTED_ENEMY_UNIT, CardEffectData.TargetType.ALL_ENEMY_UNITS]
+				return ["debuff" if hostile else "buff", icon]
+	return ["draw", ""]
+
+func _apply_procedural_art() -> void:
+	var key_icon := _proc_theme_key()
+	var theme: Array = _PROC_THEMES.get(key_icon[0], _PROC_THEMES["draw"])
+	var icon_file: String = key_icon[1] if String(key_icon[1]) != "" else String(theme[2])
+	var icon_tex: Texture2D = null
+	if ResourceLoader.exists(_PROC_ICON_DIR + icon_file):
+		icon_tex = load(_PROC_ICON_DIR + icon_file)
+	if _proc_white_tex == null:
+		var img := Image.create(4, 4, false, Image.FORMAT_RGBA8)
+		img.fill(Color.WHITE)
+		_proc_white_tex = ImageTexture.create_from_image(img)
+	var mat := ShaderMaterial.new()
+	mat.shader = PROC_ART_SHADER
+	mat.set_shader_parameter("col_sky", theme[0])
+	mat.set_shader_parameter("col_glow", theme[1])
+	mat.set_shader_parameter("col_ground", Color(theme[0]).darkened(0.75))
+	mat.set_shader_parameter("rays", 1.0 if theme[3] else 0.0)
+	mat.set_shader_parameter("seed", float(hash(card_data.card_id.trim_suffix("_upgraded")) % 1000) / 37.0)
+	var r := artwork_texture_rect.size
+	mat.set_shader_parameter("aspect", (r.x / r.y) if r.y > 1.0 else 2.0)
+	mat.set_shader_parameter("pixel_res", 80.0)
+	if icon_tex:
+		mat.set_shader_parameter("icon_tex", icon_tex)
+	artwork_texture_rect.stretch_mode = TextureRect.STRETCH_SCALE
+	artwork_texture_rect.texture = _proc_white_tex
+	artwork_texture_rect.material = mat

@@ -100,7 +100,7 @@ var _arrow_card_id: int = 0
 var _arrow_valid_cells: Array = []
 var _arrow_is_attack: bool = true
 var _arrow_uses_arrow: bool = false
-const TURN_BANNER_FONT := preload("res://art/fonts/Ithaca-LVB75.ttf")
+const TURN_BANNER_FONT := preload("res://art/fonts/ui_title.tres")
 ## Just below the InitiativeBar (offset_top 80 .. offset_bottom 172).
 const TURN_BANNER_TOP := 196.0
 const TURN_BANNER_HOLD := 0.75
@@ -227,6 +227,12 @@ func _ready():
 		_cam_target_rot_y = camera_3d.rotation.y
 		_cam_target_zoom = camera_3d.size
 		_cam_target_rot_x = camera_3d.rotation.x
+	
+	# 2.5D diorama look (environment, lights, ruins, dust, perspective camera).
+	var atmosphere := BattleAtmosphere.new()
+	atmosphere.name = "BattleAtmosphere"
+	add_child(atmosphere)
+	atmosphere.setup(battle_grid_instance, camera_3d)
 	
 	start_player_spawn_selection()
 	call_deferred("_reserve_artifacts_below_initiative")

@@ -1,7 +1,7 @@
 [gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scenes/village/VillageHUD.gd" id="1_hud"]
-[ext_resource type="FontFile" uid="uid://bhj8pjkqc1umb" path="res://art/fonts/Ithaca-LVB75.ttf" id="2_font"]
+[ext_resource type="FontVariation" path="res://art/fonts/ui_body.tres" id="2_font"]
 [ext_resource type="Texture2D" uid="uid://by21ojk3uhsjn" path="res://art/sprites/village/shard.png" id="3_shard"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_chip"]

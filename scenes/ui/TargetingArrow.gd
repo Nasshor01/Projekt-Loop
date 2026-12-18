@@ -7,7 +7,7 @@ const OUTLINE_EXTRA := 6.0
 const HEAD_LENGTH := 30.0
 const HEAD_WIDTH := 36.0
 const OUTLINE_COLOR := Color(0.0, 0.0, 0.0, 0.85)
-const READOUT_FONT := preload("res://art/fonts/Ithaca-LVB75.ttf")
+const READOUT_FONT := preload("res://art/fonts/ui_strong.tres")
 const READOUT_SIZE := Vector2(220.0, 40.0)
 ## Readout sits above the tip so it never lands under the cursor.
 const READOUT_OFFSET := Vector2(0.0, -58.0)

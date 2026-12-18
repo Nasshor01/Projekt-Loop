@@ -195,6 +195,7 @@ func _ready():
 		_initiative_hover_base_scale = _sprite_node.scale
 		# Offset zůstává v pixelech (node scale ho stejně zmenší ve world space).
 		_sprite_node.offset = Vector2(0, unit_data.sprite_offset_y)
+		_add_blob_shadow(display_scale)
 		if unit_data.unit_id == "wraith":
 			_sprite_node.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			_sprite_node.alpha_cut = SpriteBase3D.ALPHA_CUT_DISABLED
@@ -2343,3 +2344,39 @@ func apply_ai_meta(meta: Dictionary):
 		set_meta("slam_cooldown", int(meta["slam_cooldown"]))
 	if meta.has("earth_moved_last"):
 		set_meta("earth_moved_last", bool(meta["earth_moved_last"]))
+
+
+## Soft contact shadow under the unit — grounds billboard sprites in the 2.5D arena.
+static var _blob_shadow_mesh: QuadMesh = null
+func _add_blob_shadow(display_scale: float) -> void:
+	if has_node("BlobShadow"):
+		return
+	if _blob_shadow_mesh == null:
+		var g := Gradient.new()
+		g.set_color(0, Color(0, 0, 0, 0.75))
+		g.set_color(1, Color(0, 0, 0, 0))
+		g.add_point(0.55, Color(0, 0, 0, 0.38))
+		var t := GradientTexture2D.new()
+		t.gradient = g
+		t.fill = GradientTexture2D.FILL_RADIAL
+		t.fill_from = Vector2(0.5, 0.5)
+		t.fill_to = Vector2(1.0, 0.5)
+		t.width = 64
+		t.height = 64
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.albedo_texture = t
+		m.disable_receive_shadows = true
+		_blob_shadow_mesh = QuadMesh.new()
+		_blob_shadow_mesh.size = Vector2(2.3, 1.4)
+		_blob_shadow_mesh.material = m
+	var mi := MeshInstance3D.new()
+	mi.name = "BlobShadow"
+	mi.mesh = _blob_shadow_mesh
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.rotation_degrees = Vector3(-90, 0, 0)
+	mi.position = Vector3(0, 0.03, 0)
+	var s := clampf(display_scale, 0.7, 1.6)
+	mi.scale = Vector3(s, s, 1)
+	add_child(mi)

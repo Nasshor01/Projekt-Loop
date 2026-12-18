@@ -1,7 +1,7 @@
 [gd_scene load_steps=3 format=3 uid="uid://c0i5h8x2b3l0r"]
 
 [ext_resource type="Script" uid="uid://7q4yoqhad3ig" path="res://scenes/ui/IntentIcon.gd" id="1_xo4s6"]
-[ext_resource type="FontFile" uid="uid://bhj8pjkqc1umb" path="res://art/fonts/Ithaca-LVB75.ttf" id="2_font"]
+[ext_resource type="FontVariation" path="res://art/fonts/ui_strong.tres" id="2_font"]
 
 [node name="IntentIcon" type="Control"]
 z_index = -10
