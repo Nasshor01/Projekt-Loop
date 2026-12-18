@@ -183,11 +183,14 @@ func display_event():
 	description_text.bbcode_enabled = true
 	description_text.text = current_event.get_localized_description()
 	
-	if current_event.artwork:
-		event_image.texture = current_event.artwork
-		event_image.visible = true
-	else:
-		event_image.visible = false
+	_apply_two_column_layout()
+	var art: Texture2D = current_event.artwork
+	if art == null and FALLBACK_EVENT_ART.has(current_event.event_id) and ResourceLoader.exists(FALLBACK_EVENT_ART[current_event.event_id]):
+		art = load(FALLBACK_EVENT_ART[current_event.event_id])
+	if art == null:
+		art = load("res://art/sprites/backgrounds/bg_map_haunted_path.png")
+	event_image.texture = art
+	event_image.visible = true
 	
 	# Vyčisti staré buttons
 	for child in choices_container.get_children():
@@ -568,3 +571,65 @@ func _show_card_tooltip():
 	tooltip_pos.x = clampf(tooltip_pos.x, 10, screen_size.x - tooltip_size.x - 10)
 	tooltip_pos.y = clampf(tooltip_pos.y, 10, screen_size.y - tooltip_size.y - 10)
 	card_tooltip.show_tooltip(_current_tooltip_card_data, tooltip_pos)
+
+
+## Until events get their own illustrations, reuse the closest scene background.
+const FALLBACK_EVENT_ART := {
+	"golden_idol": "res://art/sprites/backgrounds/bg_treasure_gold_shrine.png",
+	"wizard_altar": "res://art/sprites/backgrounds/bg_menu_cathedral_cliff.png",
+	"mysterious_merchant": "res://art/sprites/backgrounds/bg_shop_lantern_alley.png",
+	"traveling_blacksmith": "res://art/sprites/backgrounds/bg_shop_lantern_alley.png",
+	"cursed_well": "res://art/sprites/backgrounds/bg_map_haunted_path.png",
+	"hunter_dossier": "res://art/sprites/backgrounds/Trapper_backround.png",
+	"abandoned_camp": "res://art/sprites/backgrounds/bg_rest_campfire.png",
+	"pilgrim_shrine": "res://art/sprites/backgrounds/bg_menu_cathedral_cliff.png",
+	"gambler": "res://art/sprites/backgrounds/bg_shop_lantern_alley.png",
+	"wounded_knight": "res://art/sprites/backgrounds/bg_battle_ruined_arena.png",
+	"holy_spring": "res://art/sprites/backgrounds/bg_treasure_gold_shrine.png",
+}
+
+var _two_col_done := false
+
+## STS-style event layout: illustration on the left, title/text/choices on the right.
+func _apply_two_column_layout() -> void:
+	if _two_col_done:
+		return
+	_two_col_done = true
+	var margin: MarginContainer = $UI/EventPanel/MarginContainer
+	var vbox: VBoxContainer = $UI/EventPanel/MarginContainer/VBoxContainer
+	event_panel.custom_minimum_size = Vector2(1480, 680)
+	event_panel.set_anchors_preset(Control.PRESET_CENTER)
+	event_panel.offset_left = -740
+	event_panel.offset_right = 740
+	event_panel.offset_top = -330
+	event_panel.offset_bottom = 350
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 36)
+	margin.remove_child(vbox)
+	margin.add_child(row)
+	## image frame
+	var frame := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.02, 0.02, 0.03)
+	sb.border_color = Color(0.75, 0.6, 0.3, 0.9)
+	sb.set_border_width_all(3)
+	sb.set_corner_radius_all(4)
+	frame.add_theme_stylebox_override("panel", sb)
+	frame.custom_minimum_size = Vector2(560, 600)
+	vbox.remove_child(event_image)
+	frame.add_child(event_image)
+	event_image.custom_minimum_size = Vector2(554, 594)
+	event_image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	event_image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	event_image.clip_contents = true
+	frame.clip_contents = true
+	row.add_child(frame)
+	row.add_child(vbox)
+	vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vbox.add_theme_constant_override("separation", 18)
+	event_title.add_theme_font_override("font", load("res://art/fonts/ui_title.tres"))
+	event_title.add_theme_font_size_override("font_size", 52)
+	event_title.add_theme_color_override("font_color", Color(1.0, 0.85, 0.5))
+	description_text.add_theme_font_size_override("normal_font_size", 30)
+	description_text.fit_content = true
+	choices_container.add_theme_constant_override("separation", 12)

@@ -1,0 +1,76 @@
+[gd_resource type="Resource" script_class="EventData" load_steps=12 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/EventData.gd" id="EventData"]
+[ext_resource type="Script" path="res://scripts/resources/EventChoice.gd" id="EventChoice"]
+[ext_resource type="Script" path="res://scripts/resources/EventReward.gd" id="EventReward"]
+[ext_resource type="Script" path="res://scripts/resources/EventCost.gd" id="EventCost"]
+
+[sub_resource type="Resource" id="Resource_cost_1"]
+script = ExtResource("EventCost")
+gold = 30
+hp = 0
+max_hp = 0
+add_curse = false
+
+[sub_resource type="Resource" id="Resource_reward_2"]
+script = ExtResource("EventReward")
+gold = 0
+heal = 6
+max_hp = 6
+add_random_card = false
+card_rarity = 0
+upgrade_random_count = 0
+add_random_basic_artifact = false
+remove_card = false
+
+[sub_resource type="Resource" id="Resource_choice_3"]
+script = ExtResource("EventChoice")
+choice_text = "event.pilgrim_shrine.choice.1"
+cost = SubResource("Resource_cost_1")
+reward = SubResource("Resource_reward_2")
+success_chance = 1.0
+show_success_chance = true
+
+[sub_resource type="Resource" id="Resource_cost_4"]
+script = ExtResource("EventCost")
+gold = 0
+hp = 8
+max_hp = 0
+add_curse = false
+
+[sub_resource type="Resource" id="Resource_reward_5"]
+script = ExtResource("EventReward")
+gold = 0
+heal = 0
+max_hp = 0
+add_random_card = true
+card_rarity = 2
+upgrade_random_count = 0
+add_random_basic_artifact = false
+remove_card = false
+
+[sub_resource type="Resource" id="Resource_choice_6"]
+script = ExtResource("EventChoice")
+choice_text = "event.pilgrim_shrine.choice.2"
+cost = SubResource("Resource_cost_4")
+reward = SubResource("Resource_reward_5")
+success_chance = 1.0
+show_success_chance = true
+
+[sub_resource type="Resource" id="Resource_choice_7"]
+script = ExtResource("EventChoice")
+choice_text = "event.pilgrim_shrine.choice.3"
+success_chance = 1.0
+show_success_chance = true
+
+[resource]
+script = ExtResource("EventData")
+event_id = "pilgrim_shrine"
+event_name = "event.pilgrim_shrine.name"
+description = "event.pilgrim_shrine.desc"
+event_type = 3
+rarity = 1
+min_floor = 1
+max_floor = 99
+once_per_run = true
+choices = Array[ExtResource("EventChoice")]([SubResource("Resource_choice_3"), SubResource("Resource_choice_6"), SubResource("Resource_choice_7")])

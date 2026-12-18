@@ -1,0 +1,4 @@
+[gd_scene format=3]
+[ext_resource type="Script" path="res://tools/sim/event_audit.gd" id="1"]
+[node name="EventAudit" type="Node"]
+script = ExtResource("1")

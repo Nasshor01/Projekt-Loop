@@ -913,6 +913,7 @@ func load_and_start_saved_run():
 
 	# Aplikujeme pasivní skilly (aby se správně nastavily staty)
 	# POZNÁMKA: Toto resetuje max_hp na 50, takže musíme načíst HP až poté
+	PlayerData.run_max_hp_modifier = 0
 	PlayerData.apply_passive_skills()
 	
 	# Nyní načteme HP z uložených dat (PO aplikaci pasivních skillů)

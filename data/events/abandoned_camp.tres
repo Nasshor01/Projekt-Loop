@@ -1,0 +1,69 @@
+[gd_resource type="Resource" script_class="EventData" load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/EventData.gd" id="EventData"]
+[ext_resource type="Script" path="res://scripts/resources/EventChoice.gd" id="EventChoice"]
+[ext_resource type="Script" path="res://scripts/resources/EventReward.gd" id="EventReward"]
+[ext_resource type="Script" path="res://scripts/resources/EventCost.gd" id="EventCost"]
+
+[sub_resource type="Resource" id="Resource_reward_1"]
+script = ExtResource("EventReward")
+gold = 0
+heal = 12
+max_hp = 0
+add_random_card = false
+card_rarity = 0
+upgrade_random_count = 0
+add_random_basic_artifact = false
+remove_card = false
+
+[sub_resource type="Resource" id="Resource_choice_2"]
+script = ExtResource("EventChoice")
+choice_text = "event.abandoned_camp.choice.1"
+reward = SubResource("Resource_reward_1")
+success_chance = 1.0
+show_success_chance = true
+
+[sub_resource type="Resource" id="Resource_reward_3"]
+script = ExtResource("EventReward")
+gold = 35
+heal = 0
+max_hp = 0
+add_random_card = true
+card_rarity = 0
+upgrade_random_count = 0
+add_random_basic_artifact = false
+remove_card = false
+
+[sub_resource type="Resource" id="Resource_cost_4"]
+script = ExtResource("EventCost")
+gold = 0
+hp = 7
+max_hp = 0
+add_curse = false
+
+[sub_resource type="Resource" id="Resource_choice_5"]
+script = ExtResource("EventChoice")
+choice_text = "event.abandoned_camp.choice.2"
+choice_tooltip = "event.abandoned_camp.choice.2.tooltip"
+reward = SubResource("Resource_reward_3")
+success_chance = 0.7
+show_success_chance = true
+failure_cost = SubResource("Resource_cost_4")
+
+[sub_resource type="Resource" id="Resource_choice_6"]
+script = ExtResource("EventChoice")
+choice_text = "event.abandoned_camp.choice.3"
+success_chance = 1.0
+show_success_chance = true
+
+[resource]
+script = ExtResource("EventData")
+event_id = "abandoned_camp"
+event_name = "event.abandoned_camp.name"
+description = "event.abandoned_camp.desc"
+event_type = 4
+rarity = 0
+min_floor = 0
+max_floor = 99
+once_per_run = false
+choices = Array[ExtResource("EventChoice")]([SubResource("Resource_choice_2"), SubResource("Resource_choice_5"), SubResource("Resource_choice_6")])

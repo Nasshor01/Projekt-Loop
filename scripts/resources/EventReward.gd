@@ -18,6 +18,7 @@ const EVENT_ARTIFACT_POOL = preload("res://data/artifacts/pool/event_reward_pool
 @export var remove_specific_card: CardData = null  # Odstraní konkrétní kartu
 @export var upgrade_card: bool = false  # Otevře výběr karty k upgradu (jako Rest)
 @export var upgrade_random_card: bool = false
+@export var upgrade_random_count: int = 0  # Vylepší N náhodných karet
 @export var upgrade_specific_card: CardData = null
 @export var upgrade_all_cards: bool = false
 @export var transform_card: bool = false  # Promění kartu v jinou stejné rarity
@@ -78,6 +79,8 @@ func apply_reward(results_log: Array = []):
 		results_log.append("[color=gray]" + tr("event.reward.upgrade_card_select") + "[/color]")
 	
 	if upgrade_random_card:
+		_upgrade_random_card(results_log)
+	for _i in range(upgrade_random_count):
 		_upgrade_random_card(results_log)
 	
 	if upgrade_specific_card:
@@ -280,6 +283,8 @@ func get_reward_description() -> String:
 		parts.append(tr("event.reward.desc_upgrade_card"))
 	if upgrade_random_card:
 		parts.append(tr("event.reward.desc_upgrade_random"))
+	if upgrade_random_count > 0:
+		parts.append(TranslationHelper.tr_format("event.reward.desc_upgrade_random_n", {"value": upgrade_random_count}))
 	if upgrade_all_cards:
 		parts.append(tr("event.reward.desc_upgrade_all"))
 	if remove_card:

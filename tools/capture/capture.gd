@@ -46,6 +46,8 @@ func _ready() -> void:
 	if vs and vs.has_method("_on_slot_clicked"):
 		vs._on_slot_clicked("library")
 		await wait(0.8); await shot("05b_village_library")
+	gm.go_to_event_scene()
+	await wait(2.0); await shot("07_event")
 	gm.go_to_shop()
 	await wait(2.0); await shot("06_shop")
 	get_tree().quit()

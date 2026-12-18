@@ -1,0 +1,80 @@
+[gd_resource type="Resource" script_class="EventData" load_steps=12 format=3]
+
+[ext_resource type="Script" path="res://scripts/resources/EventData.gd" id="EventData"]
+[ext_resource type="Script" path="res://scripts/resources/EventChoice.gd" id="EventChoice"]
+[ext_resource type="Script" path="res://scripts/resources/EventReward.gd" id="EventReward"]
+[ext_resource type="Script" path="res://scripts/resources/EventCost.gd" id="EventCost"]
+
+[sub_resource type="Resource" id="Resource_reward_1"]
+script = ExtResource("EventReward")
+gold = 0
+heal = 20
+max_hp = 0
+add_random_card = false
+card_rarity = 0
+upgrade_random_count = 0
+add_random_basic_artifact = false
+remove_card = false
+
+[sub_resource type="Resource" id="Resource_choice_2"]
+script = ExtResource("EventChoice")
+choice_text = "event.holy_spring.choice.1"
+reward = SubResource("Resource_reward_1")
+success_chance = 1.0
+show_success_chance = true
+
+[sub_resource type="Resource" id="Resource_reward_3"]
+script = ExtResource("EventReward")
+gold = 0
+heal = 0
+max_hp = 0
+add_random_card = false
+card_rarity = 0
+upgrade_random_count = 2
+add_random_basic_artifact = false
+remove_card = false
+
+[sub_resource type="Resource" id="Resource_choice_4"]
+script = ExtResource("EventChoice")
+choice_text = "event.holy_spring.choice.2"
+reward = SubResource("Resource_reward_3")
+success_chance = 1.0
+show_success_chance = true
+
+[sub_resource type="Resource" id="Resource_cost_5"]
+script = ExtResource("EventCost")
+gold = 0
+hp = 6
+max_hp = 0
+add_curse = false
+
+[sub_resource type="Resource" id="Resource_reward_6"]
+script = ExtResource("EventReward")
+gold = 0
+heal = 0
+max_hp = 0
+add_random_card = false
+card_rarity = 0
+upgrade_random_count = 0
+add_random_basic_artifact = false
+remove_card = true
+
+[sub_resource type="Resource" id="Resource_choice_7"]
+script = ExtResource("EventChoice")
+choice_text = "event.holy_spring.choice.3"
+cost = SubResource("Resource_cost_5")
+reward = SubResource("Resource_reward_6")
+success_chance = 1.0
+show_success_chance = true
+
+[resource]
+script = ExtResource("EventData")
+event_id = "holy_spring"
+event_name = "event.holy_spring.name"
+description = "event.holy_spring.desc"
+event_type = 3
+rarity = 2
+min_floor = 4
+max_floor = 99
+once_per_run = true
+choices = Array[ExtResource("EventChoice")]([SubResource("Resource_choice_2"), SubResource("Resource_choice_4"), SubResource("Resource_choice_7")])
