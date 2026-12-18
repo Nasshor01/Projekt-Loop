@@ -43,12 +43,12 @@ s nejnižším HP, potom blok, a když nemá co hrát, jde k nejbližšímu nep�
 dobrý hráč, takže **absolutní** procento výher neber doslova. Spolehlivé je **srovnání**:
 artefakt proti baseline nebo úprava proti stavu před úpravou.
 
-## 2. Snímání obrazovek (`_capture/capture.tscn`)
+## 2. Snímání obrazovek (`tools/capture/capture.tscn`)
 
 Vyrenderuje hlavní obrazovky do PNG: výběr postavy, mapu, souboj, tooltip, odměny, vesnici
 s detailem Knihovny a obchod. Hodí se ke kontrole vizuálních změn bez klikání.
 
 ```bash
-xvfb-run godot --rendering-driver opengl3 --resolution 1280x720 res://_capture/capture.tscn -- out=/tmp/shot_
+xvfb-run godot --rendering-driver opengl3 --resolution 1280x720 res://tools/capture/capture.tscn -- out=/tmp/shot_
 ```
 (Na Windows stačí spustit bez `xvfb-run`.)
